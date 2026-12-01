@@ -1,0 +1,64 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "redact-audit"
+version = "0.1.0"
+description = "Audit LLM redaction gateways: detection accuracy, integrity, round-trip, chunk safety, placeholder-rewrite resilience"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+authors = [{ name = "redact-audit" }]
+keywords = ["llm", "redaction", "pii", "security", "gateway", "audit"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Topic :: Security",
+  "Topic :: Text Processing",
+]
+
+[project.scripts]
+redact-audit = "redact_audit.__main__:main"
+
+[project.urls]
+# PyPI 左侧栏读这里。它和 [project] 里的任何字段一样，一旦随版本上传就无法修改
+# （见 docs/RELEASING.md）。仓库必须先在 GitHub 上存在，否则上传后项目页就是三个 404。
+Homepage = "https://github.com/jwcy-jy/redact-audit"
+Repository = "https://github.com/jwcy-jy/redact-audit"
+Issues = "https://github.com/jwcy-jy/redact-audit/issues"
+
+[project.optional-dependencies]
+# 核心包零 Python 依赖：跑 cosy 只需要 node。
+# 下面按"想测哪一类引擎"分组装，装不上也只影响对应那一行，不会连 --compare 都跑不了。
+mitm = ["cryptography>=41"]          # mitm / mitmproxy / EGRESS-1 的临时 CA
+presidio = ["presidio-analyzer", "presidio-anonymizer"]
+detect-secrets = ["detect-secrets"]
+scrubadub = ["scrubadub"]
+mitmproxy = ["mitmproxy"]
+llm-guard = ["llm-guard"]            # 拉 torch，约 2GB
+all = [
+  "cryptography>=41",
+  "presidio-analyzer", "presidio-anonymizer",
+  "detect-secrets", "scrubadub", "mitmproxy", "llm-guard",
+]
+dev = ["pytest>=8"]
+
+[tool.setuptools.packages.find]
+# 不手列包名：漏掉一个子包（比如 adapters.mitm）装出来的 wheel 直接 ImportError，
+# 而源码树里跑测试完全看不出来。vendor/ 与 data/ 没有 __init__.py，不会被收成包，
+# 它们的文件由下面的 package-data 按子路径带进去。
+include = ["redact_audit*"]
+
+[tool.setuptools.package-data]
+# .mjs 是 node bridge，.js 是被测 worker 的随包副本；缺任一项 wheel 都跑不起来。
+# vendor/ 与 data/ 不是包（没有 __init__.py），所以挂在 redact_audit 名下按子路径匹配，
+# 单给 "redact_audit.vendor" 建键是无效的——它不在 packages 列表里。
+"redact_audit" = [
+  "bridge/*.mjs",
+  "vendor/*.js",
+  "data/*.py",
+  "data/baseline/*.json",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

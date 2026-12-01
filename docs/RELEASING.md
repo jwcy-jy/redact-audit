@@ -1,0 +1,168 @@
+# Releasing
+
+Everything here is about one property of PyPI that surprises people the first
+time: **a published file can never be replaced.**
+
+If you are reading this after a failed upload, skip to
+[When you must change something already published](#when-you-must-change-something-already-published).
+
+---
+
+## Distribution filenames are immutable
+
+From the [PyPI troubleshooting docs](https://docs.pypi.org/publishing/troubleshooting/):
+
+> A distribution filename on PyPI consists of the combination of **project name,
+> version number, and distribution type**. This ensures that a given distribution
+> for a given release for a given project will always resolve to the same file,
+> and **cannot be surreptitiously changed** one day by the project's maintainer
+> or a malicious party (**it can only be removed**).
+>
+> PyPI does not allow for a filename to be reused, **even once a project has been
+> deleted and recreated**.
+
+Three consequences that are easy to get wrong:
+
+1. **`redact_audit-0.1.0-py3-none-any.whl` is a one-shot slot.** Upload it once,
+   and that exact filename is spent forever — for this project name, on this
+   index.
+2. **Deleting does not free the slot.** Deleting a release removes the files from
+   the index, but the filename stays burned. You cannot delete and re-upload a
+   fixed build under the same version.
+3. **This is not an account or permission problem.** No amount of credentials,
+   tokens, or "trusted publisher" configuration changes it. If you get
+   `File already exists`, the answer is a new version number, not a new login.
+
+The three upload errors you will actually see, and what each means:
+
+| Error | Meaning |
+|---|---|
+| `File already exists` | The filename was used and the file is still there. |
+| `File already exists (and has been deleted)` | The filename was used, the file was deleted, the slot is still spent. |
+| `Content differs from previously-uploaded file` | Same filename, different bytes. PyPI refuses even if you "fixed" the build. |
+
+---
+
+## Yank vs delete
+
+Neither one edits a file. They only change what installers will resolve.
+
+| | Yank | Delete |
+|---|---|---|
+| Reversible | Yes (un-yank) | **No — permanent and irreversible, without exception** |
+| File still downloadable | Yes, by exact pin | No |
+| Filename reusable | No | **No** |
+| Normal `pip install` sees it | No (skipped) | No |
+| `pip install pkg==X` | **Yes** — still installs it | No |
+
+Yank is the [PEP 592](https://peps.python.org/pep-0592/) mechanism, and PyPI
+supports **whole-version yanks only** — you cannot yank one wheel out of a
+release that also has an sdist.
+
+- Yank: `https://pypi.org/manage/project/redact-audit/releases/` → pick the
+  version → *Options* → *Yank*. Write a reason; it is shown to users.
+- Delete: same page, but read the confirmation text first. PyPI's own docs are
+  explicit that deletion is permanent and that **deleted files cannot be
+  re-uploaded**, and that even PyPI administrators cannot restore them.
+
+Rule of thumb: **yank when the release is wrong, delete only when the release is
+dangerous** (e.g. it shipped a credential). If you delete, you still need a new
+version number to publish a replacement.
+
+---
+
+## When you must change something already published
+
+There is exactly one option: **publish a new version.**
+
+This includes changes that feel cosmetic:
+
+- A typo in `README.md`. The PyPI project description is rendered from the
+  **metadata of the most recently uploaded version**, not from a separately
+  editable field. Editing the file in your repo changes nothing until you upload.
+- A wrong `Homepage` URL in `[project.urls]`.
+- A dependency bound that was too loose.
+
+That is why the release checklist below runs `twine check` and a TestPyPI
+dry-run *before* the real upload: the real upload is the last reversible step.
+
+---
+
+## Release checklist
+
+Run from a clean tree. `dist/` must not contain leftovers from a previous
+version — a stale wheel with the old version number will upload happily and
+leave you with two versions on the index.
+
+```bash
+# 0. One-time
+pip install build twine
+
+# 1. Bump the version in pyproject.toml, update CHANGELOG-style notes,
+#    and make sure the working tree is what you want to publish.
+git status --short
+
+# 2. Build from scratch
+rm -rf dist build ./*.egg-info
+python -m build
+
+# 3. Metadata gate — catches a missing README, a bad classifier, invalid TOML
+twine check dist/*
+
+# 4. Dry run on TestPyPI (a completely separate service with separate accounts)
+twine upload --repository testpypi dist/*
+
+# 5. Install that exact build into a throwaway venv and exercise it
+python -m venv "$TEMP/ra-verify"
+"$TEMP/ra-verify/bin/pip" install \
+  --index-url https://test.pypi.org/simple/ \
+  --extra-index-url https://pypi.org/simple/ \
+  redact-audit==<version>
+"$TEMP/ra-verify/bin/redact-audit" --list
+"$TEMP/ra-verify/bin/redact-audit" --compare
+
+# 6. Only now, the real thing
+twine upload dist/*
+git tag "v<version>"
+git push --tags
+```
+
+Notes on the steps that have bitten us:
+
+- **Step 4 uses TestPyPI credentials, which are not your PyPI credentials.**
+  Register separately at `https://test.pypi.org/account/register/`. A token from
+  one service will not authenticate against the other.
+- **TestPyPI is immutable in exactly the same way.** A rehearsal that uploads
+  `0.1.0` spends the `0.1.0` slot on TestPyPI too — the second rehearsal then
+  needs a different number, and you cannot reuse the first. So rehearse with a
+  pre-release identifier (`0.1.0rc1`, `0.1.0.dev1`) and reserve the plain
+  `0.1.0` for the real upload. This is the one place where the dry run is not
+  actually free, and it is easy to burn a slot before noticing.
+- **Step 5 must run `--compare`.** The core package has zero Python
+  dependencies, and `--compare` reads only JSON — it must work in a venv where
+  `pip list` shows nothing but `pip` and `redact-audit`. This exact case broke
+  in v0.1.0 because a module-level import of the MITM stack pulled in
+  `cryptography`. TestPyPI exists to catch that before the irreversible step.
+- **`--extra-index-url https://pypi.org/simple/` is required** even though the
+  package has no dependencies: `pip` still resolves `pip`-level build
+  requirements, and TestPyPI does not mirror them.
+
+---
+
+## What cannot be fixed after upload
+
+Keep this list next to the checklist. Every item is metadata that ships inside
+the distribution:
+
+- `name` (permanently binds the project name to this account)
+- `version`
+- `description` / `readme` rendering
+- `license` and `license-files`
+- `requires-python`
+- `classifiers`, `keywords`
+- `[project.urls]`
+- `[project.optional-dependencies]` — the extra names and their bounds
+- anything under `[tool.setuptools.package-data]` (i.e. what actually made it
+  into the wheel)
+
+If any of these is wrong, the fix is `0.1.1`, not an edit.

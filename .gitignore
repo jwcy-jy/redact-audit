@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# 审计产物：每次跑都会写，且里面含"引擎漏检了什么"的原文证据。
+# 只提交 redact_audit/data/baseline/ 那份重新生成过的基线。
+out/
+out_*/
+*.results/
+
+# 向量集是生成产物，不进版本库（正样本必须含形似真实凭据的字面量）。
+# 缺了会自动生成 —— 见 redact_audit/data/gen_vectors.py。
+vectors/*.jsonl
+
+# 本地环境
+.env
+.env.*
+!.env.example
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini

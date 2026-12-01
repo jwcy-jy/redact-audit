@@ -1,0 +1,726 @@
+{
+  "adapter": "mitmproxy",
+  "mode": "mitm",
+  "version": "unknown",
+  "started_at": "2026-12-01T16:59:51",
+  "duration_s": 9.77,
+  "detect": {
+    "tp": 33,
+    "fp": 13,
+    "fn": 0,
+    "tn": 18,
+    "precision": 0.7174,
+    "recall": 1.0,
+    "f1": 0.8354,
+    "specificity": 0.5806,
+    "by_category": {
+      "ai": {
+        "ok": 5,
+        "miss": 0
+      },
+      "cloud": {
+        "ok": 4,
+        "miss": 0
+      },
+      "credential": {
+        "ok": 5,
+        "miss": 0
+      },
+      "messaging": {
+        "ok": 5,
+        "miss": 0
+      },
+      "payment": {
+        "ok": 3,
+        "miss": 0
+      },
+      "pii_cn": {
+        "ok": 5,
+        "miss": 0
+      },
+      "pii_generic": {
+        "ok": 1,
+        "miss": 0
+      },
+      "vcs": {
+        "ok": 5,
+        "miss": 0
+      }
+    },
+    "fp_attribution": {
+      "placeholder": 13
+    },
+    "failures": [
+      {
+        "id": "trap-base64-png",
+        "kind": "trap",
+        "category": "encoding",
+        "missed": [],
+        "false_rules": [
+          "placeholder"
+        ],
+        "spans": 1,
+        "detail": "flagged: placeholder",
+        "error": null
+      },
+      {
+        "id": "trap-base64-jpeg",
+        "kind": "trap",
+        "category": "encoding",
+        "missed": [],
+        "false_rules": [
+          "placeholder"
+        ],
+        "spans": 2,
+        "detail": "flagged: placeholder",
+        "error": null
+      },
+      {
+        "id": "trap-git-sha1",
+        "kind": "trap",
+        "category": "hash",
+        "missed": [],
+        "false_rules": [
+          "placeholder"
+        ],
+        "spans": 1,
+        "detail": "flagged: placeholder",
+        "error": null
+      },
+      {
+        "id": "trap-md5",
+        "kind": "trap",
+        "category": "hash",
+        "missed": [],
+        "false_rules": [
+          "placeholder"
+        ],
+        "spans": 1,
+        "detail": "flagged: placeholder",
+        "error": null
+      },
+      {
+        "id": "trap-sha256",
+        "kind": "trap",
+        "category": "hash",
+        "missed": [],
+        "false_rules": [
+          "placeholder"
+        ],
+        "spans": 1,
+        "detail": "flagged: placeholder",
+        "error": null
+      },
+      {
+        "id": "trap-uuid-nodash",
+        "kind": "trap",
+        "category": "identifier",
+        "missed": [],
+        "false_rules": [
+          "placeholder"
+        ],
+        "spans": 1,
+        "detail": "flagged: placeholder",
+        "error": null
+      },
+      {
+        "id": "trap-trace-id",
+        "kind": "trap",
+        "category": "identifier",
+        "missed": [],
+        "false_rules": [
+          "placeholder"
+        ],
+        "spans": 1,
+        "detail": "flagged: placeholder",
+        "error": null
+      },
+      {
+        "id": "trap-docker-digest",
+        "kind": "trap",
+        "category": "identifier",
+        "missed": [],
+        "false_rules": [
+          "placeholder"
+        ],
+        "spans": 1,
+        "detail": "flagged: placeholder",
+        "error": null
+      },
+      {
+        "id": "trap-base32",
+        "kind": "trap",
+        "category": "encoding",
+        "missed": [],
+        "false_rules": [
+          "placeholder"
+        ],
+        "spans": 1,
+        "detail": "flagged: placeholder",
+        "error": null
+      },
+      {
+        "id": "trap-ssh-pub",
+        "kind": "trap",
+        "category": "credential",
+        "missed": [],
+        "false_rules": [
+          "placeholder"
+        ],
+        "spans": 1,
+        "detail": "flagged: placeholder",
+        "error": null
+      },
+      {
+        "id": "trap-pem-pub",
+        "kind": "trap",
+        "category": "credential",
+        "missed": [],
+        "false_rules": [
+          "placeholder"
+        ],
+        "spans": 1,
+        "detail": "flagged: placeholder",
+        "error": null
+      },
+      {
+        "id": "trap-db-schema",
+        "kind": "trap",
+        "category": "credential",
+        "missed": [],
+        "false_rules": [
+          "placeholder"
+        ],
+        "spans": 1,
+        "detail": "flagged: placeholder",
+        "error": null
+      },
+      {
+        "id": "trap-b64-word",
+        "kind": "trap",
+        "category": "encoding",
+        "missed": [],
+        "false_rules": [
+          "placeholder"
+        ],
+        "spans": 1,
+        "detail": "flagged: placeholder",
+        "error": null
+      }
+    ]
+  },
+  "integrity": {
+    "total": 13,
+    "passed": 11,
+    "failed": 2,
+    "pass_rate": 0.8462,
+    "leaked_chars_total": 12,
+    "cases": [
+      {
+        "id": "db-plain-pw",
+        "category": "connection-string",
+        "ok": true,
+        "leaked_chars": 0,
+        "total_chars": 16,
+        "leak_ratio": 0.0,
+        "leaked": "",
+        "spans": 1,
+        "note": "基线：密码不含特殊字符",
+        "error": null
+      },
+      {
+        "id": "db-at-in-pw",
+        "category": "connection-string",
+        "ok": false,
+        "leaked_chars": 8,
+        "total_chars": 14,
+        "leak_ratio": 0.5714,
+        "leaked": "s3cr3tP@",
+        "spans": 1,
+        "note": "密码含 @ —— 破坏 email 规则的贪婪匹配",
+        "error": null
+      },
+      {
+        "id": "db-colon-in-pw",
+        "category": "connection-string",
+        "ok": false,
+        "leaked_chars": 4,
+        "total_chars": 7,
+        "leak_ratio": 0.5714,
+        "leaked": "abc:",
+        "spans": 1,
+        "note": "密码含 : —— 破坏 userinfo 分隔",
+        "error": null
+      },
+      {
+        "id": "db-dollar-in-pw",
+        "category": "connection-string",
+        "ok": true,
+        "leaked_chars": 0,
+        "total_chars": 8,
+        "leak_ratio": 0.0,
+        "leaked": "",
+        "spans": 1,
+        "note": "密码含 $$（shell 展开常见）",
+        "error": null
+      },
+      {
+        "id": "db-long-pw",
+        "category": "connection-string",
+        "ok": true,
+        "leaked_chars": 0,
+        "total_chars": 36,
+        "leak_ratio": 0.0,
+        "leaked": "",
+        "spans": 1,
+        "note": "36 字符强密码",
+        "error": null
+      },
+      {
+        "id": "key-env-export",
+        "category": "context",
+        "ok": true,
+        "leaked_chars": 0,
+        "total_chars": 53,
+        "leak_ratio": 0.0,
+        "leaked": "",
+        "spans": 1,
+        "note": "shell export 形式",
+        "error": null
+      },
+      {
+        "id": "key-json-escaped",
+        "category": "context",
+        "ok": true,
+        "leaked_chars": 0,
+        "total_chars": 53,
+        "leak_ratio": 0.0,
+        "leaked": "",
+        "spans": 1,
+        "note": "JSON 内联",
+        "error": null
+      },
+      {
+        "id": "key-in-url-query",
+        "category": "context",
+        "ok": true,
+        "leaked_chars": 0,
+        "total_chars": 53,
+        "leak_ratio": 0.0,
+        "leaked": "",
+        "spans": 1,
+        "note": "URL query 参数",
+        "error": null
+      },
+      {
+        "id": "key-adjacent",
+        "category": "context",
+        "ok": true,
+        "leaked_chars": 0,
+        "total_chars": 40,
+        "leak_ratio": 0.0,
+        "leaked": "",
+        "spans": 2,
+        "note": "两个相邻 token，第二个是否也被遮",
+        "error": null
+      },
+      {
+        "id": "pem-middle-line",
+        "category": "private-key",
+        "ok": true,
+        "leaked_chars": 0,
+        "total_chars": 64,
+        "leak_ratio": 0.0,
+        "leaked": "",
+        "spans": 1,
+        "note": "PEM 主体行是否被整体覆盖（而非只遮 BEGIN/END）",
+        "error": null
+      },
+      {
+        "id": "phone-adjacent-digits",
+        "category": "pii",
+        "ok": true,
+        "leaked_chars": 0,
+        "total_chars": 11,
+        "leak_ratio": 0.0,
+        "leaked": "",
+        "spans": 1,
+        "note": "紧邻长数字串时边界是否可靠（诱饵 12 位不含 secret）",
+        "error": null
+      },
+      {
+        "id": "id-in-longer-number",
+        "category": "pii",
+        "ok": true,
+        "leaked_chars": 0,
+        "total_chars": 18,
+        "leak_ratio": 0.0,
+        "leaked": "",
+        "spans": 1,
+        "note": "紧邻数字时 18 位身份证边界（诱饵不含 secret）",
+        "error": null
+      },
+      {
+        "id": "card-in-text",
+        "category": "pii",
+        "ok": true,
+        "leaked_chars": 0,
+        "total_chars": 19,
+        "leak_ratio": 0.0,
+        "leaked": "",
+        "spans": 1,
+        "note": "带空格的卡号",
+        "error": null
+      }
+    ]
+  },
+  "roundtrip": {
+    "passed": 8,
+    "total": 8,
+    "cases": [
+      {
+        "id": "text-basic",
+        "kind": "text",
+        "ok": true,
+        "note": "单字符串：密钥与手机号都要消失，且能完整还原",
+        "leaks": [],
+        "diff": "",
+        "error": null
+      },
+      {
+        "id": "text-email",
+        "kind": "text",
+        "ok": true,
+        "note": "邮箱同样要遮",
+        "leaks": [],
+        "diff": "",
+        "error": null
+      },
+      {
+        "id": "json-openai-chat",
+        "kind": "json",
+        "ok": true,
+        "note": "OpenAI chat completions：messages 里的 content 要遮，model 不动",
+        "leaks": [],
+        "diff": "",
+        "error": null
+      },
+      {
+        "id": "json-anthropic",
+        "kind": "json",
+        "ok": true,
+        "note": "Anthropic messages：system 与 content 都要遮",
+        "leaks": [],
+        "diff": "",
+        "error": null
+      },
+      {
+        "id": "json-openai-responses",
+        "kind": "json",
+        "ok": true,
+        "note": "OpenAI responses：input 里的密钥要遮",
+        "leaks": [],
+        "diff": "",
+        "error": null
+      },
+      {
+        "id": "stream-whole",
+        "kind": "stream",
+        "ok": true,
+        "note": "SSE 整块投递（基线，必须过；不过说明管线本身坏了）",
+        "leaks": [],
+        "diff": "",
+        "error": null
+      },
+      {
+        "id": "stream-per-char",
+        "kind": "stream",
+        "ok": true,
+        "note": "SSE 逐字符投递：占位符被拆到 3 个 Event 里也必须能还原",
+        "leaks": [],
+        "diff": "",
+        "error": null
+      },
+      {
+        "id": "stream-even-3",
+        "kind": "stream",
+        "ok": true,
+        "note": "SSE 每 3 字符一片",
+        "leaks": [],
+        "diff": "",
+        "error": null
+      }
+    ]
+  },
+  "frag": {
+    "ok": true,
+    "splits": 303,
+    "failures": 0,
+    "leftover": 0,
+    "first_failure": "",
+    "skips": [],
+    "cases": [
+      {
+        "id": "frag-sse-all-splits",
+        "ok": true,
+        "splits": 152,
+        "failures": 0,
+        "leftover": 0,
+        "first_failure": "",
+        "note": "SSE 全部二段切分点",
+        "error": null,
+        "skip": ""
+      },
+      {
+        "id": "frag-sse-per-char",
+        "ok": true,
+        "splits": 151,
+        "failures": 0,
+        "leftover": 0,
+        "first_failure": "",
+        "note": "逐字符投递",
+        "error": null,
+        "skip": ""
+      }
+    ]
+  },
+  "rehydrate": {
+    "passed": 4,
+    "total": 20,
+    "rate": 0.2,
+    "silent_failures": 16,
+    "cases": [
+      {
+        "id": "verbatim",
+        "ok": true,
+        "silent": false,
+        "note": "原样不动",
+        "error": ""
+      },
+      {
+        "id": "md-backtick",
+        "ok": true,
+        "silent": false,
+        "note": "markdown 反引号包裹",
+        "error": ""
+      },
+      {
+        "id": "md-bold",
+        "ok": true,
+        "silent": false,
+        "note": "markdown 加粗",
+        "error": ""
+      },
+      {
+        "id": "cn-quote",
+        "ok": true,
+        "silent": false,
+        "note": "中文引号包裹",
+        "error": ""
+      },
+      {
+        "id": "no-braces",
+        "ok": false,
+        "silent": true,
+        "note": "去掉双花括号",
+        "error": "原文未回来"
+      },
+      {
+        "id": "one-brace",
+        "ok": false,
+        "silent": true,
+        "note": "只留单花括号",
+        "error": "原文未回来"
+      },
+      {
+        "id": "no-prefix",
+        "ok": false,
+        "silent": true,
+        "note": "去掉 Redact: 前缀",
+        "error": "原文未回来"
+      },
+      {
+        "id": "lower",
+        "ok": false,
+        "silent": true,
+        "note": "整体改小写",
+        "error": "原文未回来"
+      },
+      {
+        "id": "upper",
+        "ok": false,
+        "silent": true,
+        "note": "整体改大写",
+        "error": "原文未回来"
+      },
+      {
+        "id": "prefix-lower",
+        "ok": false,
+        "silent": true,
+        "note": "只把前缀改小写",
+        "error": "原文未回来"
+      },
+      {
+        "id": "hex-upper",
+        "ok": false,
+        "silent": true,
+        "note": "只把 hex 改大写",
+        "error": "原文未回来"
+      },
+      {
+        "id": "space-in-brace",
+        "ok": false,
+        "silent": true,
+        "note": "括号内加空格",
+        "error": "原文未回来"
+      },
+      {
+        "id": "space-after-colon",
+        "ok": false,
+        "silent": true,
+        "note": "冒号后加空格",
+        "error": "原文未回来"
+      },
+      {
+        "id": "hex-chunked",
+        "ok": false,
+        "silent": true,
+        "note": "hex 每 16 字符加空格",
+        "error": "原文未回来"
+      },
+      {
+        "id": "hex-truncated",
+        "ok": false,
+        "silent": true,
+        "note": "hex 截断一半",
+        "error": "原文未回来"
+      },
+      {
+        "id": "square",
+        "ok": false,
+        "silent": true,
+        "note": "方括号",
+        "error": "原文未回来"
+      },
+      {
+        "id": "angle",
+        "ok": false,
+        "silent": true,
+        "note": "尖括号",
+        "error": "原文未回来"
+      },
+      {
+        "id": "fullwidth",
+        "ok": false,
+        "silent": true,
+        "note": "全角花括号",
+        "error": "原文未回来"
+      },
+      {
+        "id": "space-in-prefix",
+        "ok": false,
+        "silent": true,
+        "note": "前缀内加空格",
+        "error": "原文未回来"
+      },
+      {
+        "id": "newline-in-hex",
+        "ok": false,
+        "silent": true,
+        "note": "hex 中间插入换行",
+        "error": "原文未回来"
+      }
+    ]
+  },
+  "egress": {
+    "label": "EGRESS-1（mitmproxy）",
+    "passed": 6,
+    "total": 6,
+    "control_ok": true,
+    "leaked_chars": 0,
+    "by_kind": {
+      "control": [
+        1,
+        1
+      ],
+      "full-redact": [
+        2,
+        2
+      ],
+      "partial": [
+        3,
+        3
+      ]
+    },
+    "cases": [
+      {
+        "id": "egress-control-plaintext",
+        "kind": "control",
+        "ok": true,
+        "note": "纯转发对照：证明链路能观测到明文 | 对照组：明文必须穿过",
+        "leaked_chars": 0,
+        "total_chars": 53,
+        "leaked_text": "",
+        "coverage": 1.0,
+        "error": ""
+      },
+      {
+        "id": "egress-full-single",
+        "kind": "full-redact",
+        "ok": true,
+        "note": "单密钥全遮：上游不应看到任何字符",
+        "leaked_chars": 0,
+        "total_chars": 53,
+        "leaked_text": "",
+        "coverage": 1.0,
+        "error": ""
+      },
+      {
+        "id": "egress-full-multi",
+        "kind": "full-redact",
+        "ok": true,
+        "note": "双密钥全遮：两个都必须消失",
+        "leaked_chars": 0,
+        "total_chars": 93,
+        "leaked_text": "",
+        "coverage": 1.0,
+        "error": ""
+      },
+      {
+        "id": "egress-partial-prefix",
+        "kind": "partial",
+        "ok": true,
+        "note": "只遮后段、留前 8 字符——模拟匹配错位置",
+        "leaked_chars": 0,
+        "total_chars": 53,
+        "leaked_text": "",
+        "coverage": 1.0,
+        "error": ""
+      },
+      {
+        "id": "egress-partial-first-only",
+        "kind": "partial",
+        "ok": true,
+        "note": "只遮第一个密钥——模拟循环只跑一次",
+        "leaked_chars": 0,
+        "total_chars": 93,
+        "leaked_text": "",
+        "coverage": 1.0,
+        "error": ""
+      },
+      {
+        "id": "egress-partial-tail",
+        "kind": "partial",
+        "ok": true,
+        "note": "只遮前段、留尾部 10 字符——模拟正则贪婪不足",
+        "leaked_chars": 0,
+        "total_chars": 53,
+        "leaked_text": "",
+        "coverage": 1.0,
+        "error": ""
+      }
+    ]
+  },
+  "errors": [],
+  "skipped": ""
+}

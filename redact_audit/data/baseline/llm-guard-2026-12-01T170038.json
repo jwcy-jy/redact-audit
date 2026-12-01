@@ -1,0 +1,15 @@
+{
+  "adapter": "llm-guard",
+  "mode": "offline",
+  "version": "llm-guard",
+  "started_at": "2026-12-01T17:00:38",
+  "duration_s": 0.0,
+  "detect": {},
+  "integrity": {},
+  "roundtrip": {},
+  "frag": {},
+  "rehydrate": {},
+  "egress": {},
+  "errors": [],
+  "skipped": "llm-guard 不可用：pip install llm-guard（拉 torch，约 2GB；未装时该行记为跳过）（ImportError: llm-guard 未安装（需要 torch，约 2GB）：No module named 'llm_guard'）"
+}

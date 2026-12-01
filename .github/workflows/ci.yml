@@ -1,0 +1,94 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.10", "3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install (core + mitm extra)
+        # `[mitm]` 只带一个 cryptography，但它解锁 33 项测试（mitm/mitmproxy/egress）。
+        # 不装的话那三个文件会 importorskip 掉 —— 测试仍然是绿的，但什么都没验。
+        # CI 存在的意义就是让它们真跑，所以这里必须装。
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev,mitm]"
+
+      - name: Regression tests
+        # 装了 mitm extra 之后不允许有 skip：有 skip 说明依赖装漏了，
+        # 而这正是 CI 该拦的事。
+        run: python -m pytest -q -rs
+
+      - name: CLI smoke — adapters listed
+        run: redact-audit --list
+
+      - name: CLI smoke — compare against the bundled baseline
+        # 只读基线 JSON，不跑任何引擎：这一步验证"新 clone 立刻可用"，
+        # 不需要 cryptography、presidio、torch 里的任何一个。
+        run: redact-audit --compare
+
+      - name: Vectors generate deterministically
+        # 向量集不进版本库，靠生成器重建。两次生成必须逐字节一致，
+        # 否则历史结果之间就失去可比性，而报告里所有"跨引擎对比"都依赖这一点。
+        shell: bash
+        run: |
+          python redact_audit/data/gen_vectors.py
+          cp vectors/positives.jsonl /tmp/p1.jsonl
+          cp vectors/traps.jsonl /tmp/t1.jsonl
+          python redact_audit/data/gen_vectors.py
+          diff /tmp/p1.jsonl vectors/positives.jsonl
+          diff /tmp/t1.jsonl vectors/traps.jsonl
+          echo "vectors are reproducible"
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --upgrade pip build
+      - run: python -m build
+      - name: Wheel must carry the node bridge, the worker copy and the baseline
+        run: |
+          python - <<'PY'
+          import glob, sys, zipfile
+          whl = glob.glob("dist/*.whl")[0]
+          names = zipfile.ZipFile(whl).namelist()
+          need = [
+              "redact_audit/bridge/cosy_bridge.mjs",
+              "redact_audit/vendor/cosy_worker.js",
+              "redact_audit/data/gen_vectors.py",
+              "redact_audit/data/baseline/",
+          ]
+          missing = [n for n in need if not any(x.startswith(n) or x == n for x in names)]
+          if missing:
+              print("wheel is missing:", *missing, sep="\n  ")
+              sys.exit(1)
+          n_base = sum(1 for x in names if "/data/baseline/" in x)
+          print(f"wheel ok — {len(names)} entries, {n_base} baseline files")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/

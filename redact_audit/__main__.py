@@ -26,6 +26,28 @@ ALL_TESTS = ["detect", "integrity", "roundtrip", "frag", "rehydrate", "egress"]
 _BASELINE_DIR = Path(__file__).resolve().parent / "data" / "baseline"
 
 
+def _ensure_utf8_stdio() -> None:
+    """把 stdout/stderr 切到 UTF-8 —— 否则 Windows 上打中文直接崩。
+
+    控制台不是唯一出口：`redact-audit --list > out.txt`、CI 的日志采集、
+    subprocess 抓走 —— 这些情况下 stdout 的编码来自 locale（英文 Windows 上是
+    cp1252），而本工具的说明文字里有全角括号和中文，一写就 UnicodeEncodeError。
+    这是**崩溃**不是乱码：用户看到的是 traceback，不是适配器列表。真实案例：
+    GitHub Actions 的 windows-latest 上 `--list` 失败、ubuntu-latest 全绿。
+
+    被 pytest capsys 之类替换过的流没有 reconfigure，静默跳过 —— 那些环境本来
+    就能吃 str，硬改反而会打断捕获。
+    """
+    for stream in (sys.stdout, sys.stderr):
+        reconf = getattr(stream, "reconfigure", None)
+        if reconf is None:
+            continue
+        try:
+            reconf(encoding="utf-8", errors="replace")
+        except (ValueError, OSError):
+            continue
+
+
 def _parse_only(s: str | None) -> set[str] | None:
     """None 表示"由 run_audit 按 capabilities 决定"。
 
@@ -101,6 +123,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    _ensure_utf8_stdio()
     args = build_parser().parse_args(argv)
 
     if args.list:

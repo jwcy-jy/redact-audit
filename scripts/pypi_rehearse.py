@@ -218,15 +218,6 @@ def stage_a_local(wheel: Path, version: str) -> None:
 
 def stage_b_testpypi(version: str) -> None:
     """真上传到 TestPyPI，再从 TestPyPI 装回来。这才是排练的价值所在。"""
-    user = os.environ.get("TWINE_USERNAME")
-    password = os.environ.get("TWINE_PASSWORD")
-    if not user or not password:
-        raise RehearsalError(
-            "缺少 TestPyPI 凭据。设 TWINE_USERNAME=__token__ 与 TWINE_PASSWORD=<testpypi token>；"
-            "token 在 https://test.pypi.org/manage/account/token/ 建（该站不强制 2FA）。"
-            "注意：TestPyPI 的 token 与 pypi.org 的 token 互不通用。"
-        )
-
     say(f"上传到 TestPyPI（{version}）")
     run([sys.executable, "-m", "twine", "upload", "--repository", "testpypi",
          *map(str, DIST.iterdir())])
@@ -246,6 +237,31 @@ def stage_b_testpypi(version: str) -> None:
         shutil.rmtree(v, ignore_errors=True)
 
 
+def check_credentials() -> None:
+    """凭据在**动工之前**就要检查。
+
+    第一版把这段放在 stage_b 里，结果没给 token 时要先等两分钟构建、
+    装 wheel、跑三条 CLI，才在最后一行告诉你缺凭据。等待是成本，
+    而且它会把"没准备 token"这个一目了然的问题伪装成"跑了很久然后失败"。
+    """
+    user = os.environ.get("TWINE_USERNAME")
+    password = os.environ.get("TWINE_PASSWORD")
+    if not user or not password:
+        raise RehearsalError(
+            "缺少 TestPyPI 凭据。设 TWINE_USERNAME=__token__ 与 TWINE_PASSWORD=<testpypi token>；"
+            "token 在 https://test.pypi.org/manage/account/token/ 建（该站不强制 2FA）。"
+            "注意：TestPyPI 的 token 与 pypi.org 的 token 互不通用。"
+        )
+    # token 长得像 pypi-AgEIcH...；用前缀粗筛，能在上传前挡掉"拿错站点的 token"。
+    # 不解析 macaroon 内容 —— 那是内部格式，会变。
+    if not password.startswith("pypi-"):
+        print(
+            f"!! TWINE_PASSWORD 不像 PyPI token（应为 'pypi-' 开头，实际 "
+            f"{password[:4]!r}…）。继续执行，但上传大概率会被拒。",
+            file=sys.stderr, flush=True,
+        )
+
+
 # ── 主流程 ────────────────────────────────────────────────────────
 def rehearse(version: str, *, upload: bool, allow_plain: bool) -> None:
     if not is_prerelease(version) and not allow_plain:
@@ -257,6 +273,9 @@ def rehearse(version: str, *, upload: bool, allow_plain: bool) -> None:
     if not is_prerelease(version):
         print(f"!! {version} 不是预发布号 —— 这一轮会把 {version} 的 TestPyPI 槽位用掉。",
               file=sys.stderr, flush=True)
+    # 凭据先查：没 token 就不该开始构建。
+    if upload:
+        check_credentials()
 
     original = PYPROJECT.read_bytes()
     before = hashlib.sha256(original).hexdigest()

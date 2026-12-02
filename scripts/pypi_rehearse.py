@@ -45,6 +45,14 @@ DIST = REPO / "dist"
 TESTPYPI_INDEX = "https://test.pypi.org/simple/"
 PYPI_INDEX = "https://pypi.org/simple/"
 
+# 凭据管理器的键名。必须与 twine 内部一致：
+# twine 用 `utils.TEST_REPOSITORY`（= 下面这个 URL）作为 keyring 的 service，
+# 用 `__token__` 作为 account。用同一组键，twine 上传时能自己查到密码，
+# 我们就不用把 token 搬进环境变量（那会被 fork 出去的子进程继承）。
+KEYRING_SERVICE = "https://test.pypi.org/legacy/"
+KEYRING_USER = "__token__"
+TOKEN_URL = "https://test.pypi.org/manage/account/token/"
+
 # 这些是 CLI 输出里必须出现的东西。缺一个就说明装出来的包是坏的/是旧的。
 EXPECT_LIST_MARKERS = ("cosy", "guard", "detect-secrets")
 EXPECT_COMPARE_MARKERS = ("负对照自检", "cf-proxy", "guard-all")
@@ -237,26 +245,59 @@ def stage_b_testpypi(version: str) -> None:
         shutil.rmtree(v, ignore_errors=True)
 
 
+def _keyring_token() -> str | None:
+    """从 Windows 凭据管理器取 TestPyPI token。取不到返回 None。
+
+    键名与 twine 内部一致（`twine.utils.TEST_REPOSITORY` + `__token__`），
+    所以这里读到的东西 twine 自己也能读到 —— 我们其实不需要把它塞进
+    环境变量，只是**先取出来检查一遍**，好在构建之前就发现凭据是坏的。
+    """
+    try:
+        import keyring
+    except ModuleNotFoundError:
+        return None
+    try:
+        return keyring.get_password(KEYRING_SERVICE, KEYRING_USER)
+    except Exception:
+        # 后端缺失、凭据库损坏、DPAPI 解密失败……都当作"没有"，
+        # 由下面的报错统一告诉用户怎么补。在这里抛栈没人看得懂。
+        return None
+
+
 def check_credentials() -> None:
     """凭据在**动工之前**就要检查。
 
     第一版把这段放在 stage_b 里，结果没给 token 时要先等两分钟构建、
     装 wheel、跑三条 CLI，才在最后一行告诉你缺凭据。等待是成本，
     而且它会把"没准备 token"这个一目了然的问题伪装成"跑了很久然后失败"。
+
+    第二版（现在）：读不到环境变量就查凭据管理器。twine 上传时自己也会
+    按同样的键去查，所以只要这里过了，上传就不需要我们再传密码。
     """
     user = os.environ.get("TWINE_USERNAME")
     password = os.environ.get("TWINE_PASSWORD")
+
     if not user or not password:
-        raise RehearsalError(
-            "缺少 TestPyPI 凭据。设 TWINE_USERNAME=__token__ 与 TWINE_PASSWORD=<testpypi token>；"
-            "token 在 https://test.pypi.org/manage/account/token/ 建（该站不强制 2FA）。"
-            "注意：TestPyPI 的 token 与 pypi.org 的 token 互不通用。"
-        )
-    # token 长得像 pypi-AgEIcH...；用前缀粗筛，能在上传前挡掉"拿错站点的 token"。
-    # 不解析 macaroon 内容 —— 那是内部格式，会变。
+        stored = _keyring_token()
+        if stored:
+            # 让 twine 自己从凭据管理器取，不要把密码搬进环境变量 ——
+            # 环境变量会被子进程继承，而 twine 是我们 fork 出去的。
+            os.environ["TWINE_USERNAME"] = KEYRING_USER
+            print(f"→ 凭据来自 Windows 凭据管理器（{KEYRING_SERVICE}）", flush=True)
+            password = stored
+        else:
+            raise RehearsalError(
+                "缺少 TestPyPI 凭据，环境变量和凭据管理器里都没有。\n"
+                "       存一次就永久复用：python scripts/pypi_login.py\n"
+                f"       建 token：{TOKEN_URL}\n"
+                "       注意：TestPyPI 的 token 与 pypi.org 的 token 互不通用。"
+            )
+
+    # PyPI token 形如 "pypi-<base64url macaroon>"。这里只做前缀粗筛，不解析
+    # macaroon 内容 —— 那是内部格式，会变。粗筛能在上传前挡掉"拿错站点的 token"。
     if not password.startswith("pypi-"):
         print(
-            f"!! TWINE_PASSWORD 不像 PyPI token（应为 'pypi-' 开头，实际 "
+            f"!! token 不像 PyPI token（应为 'pypi-' 开头，实际 "
             f"{password[:4]!r}…）。继续执行，但上传大概率会被拒。",
             file=sys.stderr, flush=True,
         )

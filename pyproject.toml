@@ -41,7 +41,11 @@ all = [
   "presidio-analyzer", "presidio-anonymizer",
   "detect-secrets", "scrubadub", "mitmproxy", "llm-guard",
 ]
-dev = ["pytest>=8"]
+# twine / keyring 不是本包的运行依赖（cosy 只靠 node），但 `scripts/pypi_login.py`
+# 和 `tests/test_credentials.py` 要 import 它们：前者是发布者手动跑的辅助脚本，
+# 后者锁住"我们写进凭据管理器的键名 == twine 自己去查的键名"这个契约。
+# 不进 dev 的话 CI 会在 import 阶段红，而本地因为装过 twine 看不出来。
+dev = ["pytest>=8", "twine>=5", "keyring>=24"]
 
 [tool.setuptools.packages.find]
 # 不手列包名：漏掉一个子包（比如 adapters.mitm）装出来的 wheel 直接 ImportError，

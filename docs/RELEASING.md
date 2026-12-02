@@ -90,6 +90,12 @@ dry-run *before* the real upload: the real upload is the last reversible step.
 
 ## Release checklist
 
+> **The checklist is executable.** `scripts/pypi_rehearse.py` performs steps 2–5
+> (build → `twine check` → clean-venv install → CLI smoke → optional TestPyPI
+> upload and reinstall) and restores `pyproject.toml` byte-for-byte afterwards.
+> Use it instead of transcribing commands by hand — the v0.1.0 release skipped
+> the TestPyPI rehearsal precisely because it was prose, and prose is skippable.
+
 Run from a clean tree. `dist/` must not contain leftovers from a previous
 version — a stale wheel with the old version number will upload happily and
 leave you with two versions on the index.
@@ -102,24 +108,11 @@ pip install build twine
 #    and make sure the working tree is what you want to publish.
 git status --short
 
-# 2. Build from scratch
-rm -rf dist build ./*.egg-info
-python -m build
-
-# 3. Metadata gate — catches a missing README, a bad classifier, invalid TOML
-twine check dist/*
-
-# 4. Dry run on TestPyPI (a completely separate service with separate accounts)
-twine upload --repository testpypi dist/*
-
-# 5. Install that exact build into a throwaway venv and exercise it
-python -m venv "$TEMP/ra-verify"
-"$TEMP/ra-verify/bin/pip" install \
-  --index-url https://test.pypi.org/simple/ \
-  --extra-index-url https://pypi.org/simple/ \
-  redact-audit==<version>
-"$TEMP/ra-verify/bin/redact-audit" --list
-"$TEMP/ra-verify/bin/redact-audit" --compare
+# 2-5. Build, metadata gate, dry run on TestPyPI, reinstall from TestPyPI.
+#      One command. Refuses a non-prerelease version unless --allow-plain.
+export TWINE_USERNAME=__token__
+export TWINE_PASSWORD="$(cat ~/.testpypi-token)"
+python scripts/pypi_rehearse.py --version 0.1.1rc1 --upload
 
 # 6. Only now, the real thing
 twine upload dist/*
@@ -127,11 +120,35 @@ git tag "v<version>"
 git push --tags
 ```
 
+The script's stages, if you need to run them by hand:
+
+```bash
+rm -rf dist build ./*.egg-info
+python -m build
+twine check dist/*                     # metadata gate
+twine upload --repository testpypi dist/*
+
+python -m venv "$TEMP/ra-verify"
+"$TEMP/ra-verify/bin/pip" install \
+  --index-url https://test.pypi.org/simple/ \
+  --extra-index-url https://pypi.org/simple/ \
+  redact-audit==<version>
+"$TEMP/ra-verify/bin/redact-audit" --list
+"$TEMP/ra-verify/bin/redact-audit" --compare
+```
+
 Notes on the steps that have bitten us:
 
+- **The version lives in exactly one place.** `redact_audit/__init__.py` used to
+  hardcode `__version__ = '0.1.0'` alongside `pyproject.toml`'s
+  `[project] version`. The build used the former, `--version` used the latter,
+  and nothing noticed until a rehearsal changed one of them. It now reads
+  `pyproject.toml` from the source tree and the installed metadata from a wheel;
+  `tests/test_version.py` fails if the two ever diverge again.
 - **Step 4 uses TestPyPI credentials, which are not your PyPI credentials.**
   Register separately at `https://test.pypi.org/account/register/`. A token from
-  one service will not authenticate against the other.
+  one service will not authenticate against the other. (TestPyPI does not
+  require 2FA to create a token; pypi.org does.)
 - **TestPyPI is immutable in exactly the same way.** A rehearsal that uploads
   `0.1.0` spends the `0.1.0` slot on TestPyPI too — the second rehearsal then
   needs a different number, and you cannot reuse the first. So rehearse with a
@@ -146,6 +163,8 @@ Notes on the steps that have bitten us:
 - **`--extra-index-url https://pypi.org/simple/` is required** even though the
   package has no dependencies: `pip` still resolves `pip`-level build
   requirements, and TestPyPI does not mirror them.
+- **Pass the token through the environment, never as a CLI argument.** Arguments
+  land in shell history and in the process list.
 
 ---
 

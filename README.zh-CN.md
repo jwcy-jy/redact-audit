@@ -338,9 +338,9 @@ pip install -e ".[dev,mitm]"
 python -m pytest tests -q
 ```
 
-64 项回归测试，锁住已实测的行为。其中两条是**故意断言"泄漏仍然存在"**——若某天引擎修复了，测试会失败并提醒更新报告。
+71 项回归测试，锁住已实测的行为。其中两条是**故意断言"泄漏仍然存在"**——若某天引擎修复了，测试会失败并提醒更新报告。
 
-`mitm` 这组 extra 是凑满 64 项的前提：`tests/test_mitm_adapter.py`、`tests/test_mitmproxy_adapter.py`、`tests/test_egress.py` 在模块顶层就 import TLS 链路，而它依赖 `cryptography`。缺它时这三个文件**跳过**（31 passed / 3 skipped），而不是让 collection 报错中断——一次 collection error 会把另外 61 项一起带下去。CI 装了这组 extra，并对任何 skip 判失败。
+`mitm` 这组 extra 是凑满 71 项的前提：`tests/test_mitm_adapter.py`、`tests/test_mitmproxy_adapter.py`、`tests/test_egress.py` 在模块顶层就 import TLS 链路，而它依赖 `cryptography`。缺它时这三个文件**跳过**（38 passed / 3 skipped），而不是让 collection 报错中断——一次 collection error 会把另外 68 项一起带下去。CI 装了这组 extra，并对任何 skip 判失败。
 
 发布流程单列在 [`docs/RELEASING.md`](docs/RELEASING.md)，首次上传前先读它：PyPI 上的文件名一旦用过就永久占用，删掉 release 也不会释放。
 

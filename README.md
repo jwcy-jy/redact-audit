@@ -348,9 +348,9 @@ pip install -e ".[dev,mitm]"
 python -m pytest tests -q
 ```
 
-64 regression tests pinning behaviour that was measured. Two of them **deliberately assert that a leak still exists** — if an engine ever fixes it, the test fails and reminds you to update the report.
+71 regression tests pinning behaviour that was measured. Two of them **deliberately assert that a leak still exists** — if an engine ever fixes it, the test fails and reminds you to update the report.
 
-The `mitm` extra is required for the full count: `tests/test_mitm_adapter.py`, `tests/test_mitmproxy_adapter.py` and `tests/test_egress.py` import the TLS chain at module level, and it needs `cryptography`. Without it those three files **skip** (31 pass, 3 skip) rather than abort collection — a collection error would take down the other 61 tests too. CI installs the extra and fails on any skip.
+The `mitm` extra is required for the full count: `tests/test_mitm_adapter.py`, `tests/test_mitmproxy_adapter.py` and `tests/test_egress.py` import the TLS chain at module level, and it needs `cryptography`. Without it those three files **skip** (38 pass, 3 skip) rather than abort collection — a collection error would take down the other 68 tests too. CI installs the extra and fails on any skip.
 
 Releasing is covered separately in [`docs/RELEASING.md`](docs/RELEASING.md) — read it before the first upload, because a PyPI filename is permanently spent once used and deleting a release does not free it.
 

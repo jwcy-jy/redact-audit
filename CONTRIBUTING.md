@@ -53,13 +53,13 @@ class MyAdapter(Adapter):
 ## 提交前
 
 ```bash
-pip install -e ".[dev,mitm]"           # mitm extra 是凑满 64 项的前提
-python -m pytest -q                    # 64 项回归
+pip install -e ".[dev,mitm]"           # mitm extra 是凑满 71 项的前提
+python -m pytest -q                    # 71 项回归
 redact-audit --adapter cosy --quiet    # 快速冒烟
 redact-audit --compare                 # 确认基线仍可读
 ```
 
-只装了 `[dev]` 时，三个 mitm 测试文件会 `importorskip` 掉（31 passed / 3 skipped）。
+只装了 `[dev]` 时，三个 mitm 测试文件会 `importorskip` 掉（38 passed / 3 skipped）。
 这是有意的：缺依赖不该让整个测试套件中断。但**别把 skip 当成通过**——
 要验的就是那 33 项，装 `[mitm]` 再跑。
 

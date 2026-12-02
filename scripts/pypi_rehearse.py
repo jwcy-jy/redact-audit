@@ -36,10 +36,13 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import venv
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
+# 发行名（PyPI 上的名字，不是 import 名）。wait_for_index 拼 simple index URL 用。
+PROJECT_NAME = "redact-audit"
 PYPROJECT = REPO / "pyproject.toml"
 DIST = REPO / "dist"
 TESTPYPI_INDEX = "https://test.pypi.org/simple/"
@@ -224,21 +227,107 @@ def stage_a_local(wheel: Path, version: str) -> None:
         shutil.rmtree(v, ignore_errors=True)
 
 
+def wait_for_index(version: str, *, timeout: float = 180.0,
+                   interval: float = 5.0) -> None:
+    """等新版本出现在 TestPyPI 的 simple index 里。
+
+    上传成功 ≠ 能装上。simple index 是异步重建的，实测延迟从几秒到十几秒不等。
+    第一版没有这一步，上传完立刻 ``pip install`` 就撞上
+    ``Could not find a version that satisfies the requirement ...==0.1.1rc3
+    (from versions: 0.1.0, 0.1.1rc1)`` —— 看着像"上传失败"，实际是索引还没刷。
+
+    直接查 HTML 而不是 ``/pypi/<name>/json``：JSON API 有独立缓存，实测比
+    simple index 慢很多（rc2 那次 simple 已含 rc2，JSON 还停在 rc1），
+    而 ``pip install`` 走的正是 simple index，所以只认它。
+
+    超时不当作失败原因单独报错 —— 交给后面的 ``pip install`` 报真实错误，
+    免得把"索引慢"和"包坏了"混为一谈。
+    """
+    say(f"等 simple index 出现 {version}")
+    import urllib.error
+    import urllib.request
+
+    url = f"https://test.pypi.org/simple/{PROJECT_NAME}/"
+    # 文件名里 rc 号不会变形，直接找 `-<version>-` 比解析 HTML 稳
+    needle = f"-{version.replace('-', '_')}-"
+    deadline = time.monotonic() + timeout
+    attempt = 0
+    while time.monotonic() < deadline:
+        attempt += 1
+        try:
+            with urllib.request.urlopen(url, timeout=15) as resp:
+                html = resp.read().decode("utf-8", "replace")
+        except (urllib.error.URLError, OSError) as e:
+            print(f"  ({attempt}) 索引取不到：{type(e).__name__}，继续等", flush=True)
+        else:
+            if needle in html:
+                print(f"→ 索引已更新（第 {attempt} 次查询）", flush=True)
+                return
+            print(f"  ({attempt}) 索引里还没有 {version}，等 {interval:.0f}s", flush=True)
+        time.sleep(interval)
+    print(f"!! 等了 {timeout:.0f}s 索引里仍没有 {version}，继续尝试安装（错误由 pip 报）",
+          file=sys.stderr, flush=True)
+
+
+def install_from_testpypi(py: Path, version: str, *,
+                          attempts: int = 6, interval: float = 10.0) -> None:
+    """从 TestPyPI 装指定版本，装不到就重试。
+
+    **为什么不能只靠 wait_for_index。** 实测过两种独立的延迟，都会让
+    "上传成功" 与 "能装上" 之间隔一段不可预测的时间：
+
+    1. TestPyPI 的 simple index 异步重建（rc2/rc3/rc4 每次都要等几秒）；
+    2. pip 拿到的 index 页面可能来自**另一个 CDN 边缘节点**，比 urllib
+       直连看到的旧。rc4 那次就撞上了：``wait_for_index`` 已经确认 urllib
+       看到 rc4，pip 却报 ``from versions: 0.1.0, 0.1.1rc1, 0.1.1rc2,
+       0.1.1rc3``。当时我以为是 pip 的 HTTP 缓存，加 ``--no-cache-dir``
+       之后成功了 —— 但紧接着的**对照实验（不加该参数）也成功**，说明
+       起作用的是"时间又过去了"，不是那个参数。
+
+    结论：判断"能不能装"的唯一权威是 pip 自己，所以把重试放在 pip 上，
+    不再试图从外部预测索引状态。``--no-cache-dir`` 保留，理由与缓存无关
+    —— 排练要的是"干净环境能不能装"，不该复用上一次的 wheel 缓存。
+
+    ``--extra-index-url`` 必须给：pip 解析构建依赖时也要能拿到 PyPI 上的包，
+    TestPyPI 不镜像它们。
+    """
+    last: Exception | None = None
+    for i in range(1, attempts + 1):
+        try:
+            run([str(py), "-m", "pip", "install", "--quiet", "--no-cache-dir",
+                 "--index-url", TESTPYPI_INDEX,
+                 "--extra-index-url", PYPI_INDEX,
+                 f"redact-audit=={version}"])
+            if i > 1:
+                print(f"→ 第 {i} 次尝试装上（索引传播延迟 {interval * (i - 1):.0f}s 左右）",
+                      flush=True)
+            return
+        except RehearsalError as e:  # 重试就是要吞异常，失败原因留给最后一次
+            last = e
+            if i == attempts:
+                break
+            print(f"  ({i}/{attempts}) pip 还没看到 {version}，等 {interval:.0f}s 重试",
+                  flush=True)
+            time.sleep(interval)
+    raise RehearsalError(
+        f"重试 {attempts} 次仍装不到 redact-audit=={version}。"
+        f"上传是否真的成功？去 https://test.pypi.org/project/{PROJECT_NAME}/"
+        f"{version}/ 看一眼。最后一次错误：{last}")
+
+
 def stage_b_testpypi(version: str) -> None:
     """真上传到 TestPyPI，再从 TestPyPI 装回来。这才是排练的价值所在。"""
     say(f"上传到 TestPyPI（{version}）")
     run([sys.executable, "-m", "twine", "upload", "--repository", "testpypi",
          *map(str, DIST.iterdir())])
 
+    wait_for_index(version)
+
     v = make_venv()
     try:
         py = venv_python(v)
         say("干净 venv 从 TestPyPI 装回来")
-        # --extra-index-url 必须给：pip 自己也要解析构建依赖，TestPyPI 不镜像它们。
-        run([str(py), "-m", "pip", "install", "--quiet",
-             "--index-url", TESTPYPI_INDEX,
-             "--extra-index-url", PYPI_INDEX,
-             f"redact-audit=={version}"])
+        install_from_testpypi(py, version)
         assert_installed_version(py, version)
         exercise_cli(py, version, label="TestPyPI")
     finally:

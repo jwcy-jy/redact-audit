@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "redact-audit"
-version = "0.1.0"
+version = "0.1.1"
 description = "Audit LLM redaction gateways: detection accuracy, integrity, round-trip, chunk safety, placeholder-rewrite resilience"
 readme = "README.md"
 requires-python = ">=3.10"

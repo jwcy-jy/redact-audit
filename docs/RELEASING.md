@@ -115,8 +115,9 @@ python scripts/pypi_login.py --index pypi
 python scripts/pypi_login.py --index testpypi --check
 python scripts/pypi_login.py --index pypi --check
 
-# 1. Bump the version in pyproject.toml, update CHANGELOG-style notes,
-#    and make sure the working tree is what you want to publish.
+# 1. Bump the version in pyproject.toml, move the [Unreleased] entries in
+#    CHANGELOG.md under the new number, and make sure the working tree is
+#    what you want to publish.
 git status --short
 
 # 2-5. Build, metadata gate, dry run on TestPyPI, reinstall from TestPyPI.

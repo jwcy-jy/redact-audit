@@ -1,0 +1,8 @@
+# sdist 默认只收 pyproject.toml 引用到的文件（readme、license）与包内容。
+# CHANGELOG 没人引用，不写在这里就不会进 sdist —— 而它恰恰是"这个版本改了什么"
+# 的唯一说明，装在包旁边比让人回仓库翻 tag 有用。
+include CHANGELOG.md
+
+# 源码分发带上测试与发布脚本：0.1.0 的 sdist 已经含 tests/，这里只是把
+# scripts/ 也固定下来，避免以后靠 setuptools 的默认行为（会随版本变）。
+recursive-include scripts *.py

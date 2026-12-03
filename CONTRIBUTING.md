@@ -53,15 +53,15 @@ class MyAdapter(Adapter):
 ## 提交前
 
 ```bash
-pip install -e ".[dev,mitm]"           # mitm extra 是凑满 71 项的前提
-python -m pytest -q                    # 71 项回归
+pip install -e ".[dev,mitm]"           # mitm extra 是凑满 105 项的前提
+python -m pytest -q                    # 105 项回归
 redact-audit --adapter cosy --quiet    # 快速冒烟
 redact-audit --compare                 # 确认基线仍可读
 ```
 
-只装了 `[dev]` 时，三个 mitm 测试文件会 `importorskip` 掉（38 passed / 3 skipped）。
-这是有意的：缺依赖不该让整个测试套件中断。但**别把 skip 当成通过**——
-要验的就是那 33 项，装 `[mitm]` 再跑。
+只装了 `[dev]` 时，三个 mitm 测试文件会 `importorskip` 掉（**72 passed / 3 skipped**）。
+这是有意的：缺依赖不该让整个测试套件中断。但那 3 个 skip 是**整个模块**各记一条，
+里面共 33 项根本没跑——**别把 skip 当成通过**，装 `[mitm]` 再跑。
 
 发布流程见 [`docs/RELEASING.md`](docs/RELEASING.md)。那里有一条硬事实：
 **PyPI 上的文件名一旦上传就永久占用，删了也不释放**，所以任何改动

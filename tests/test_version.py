@@ -86,6 +86,11 @@ def test_rehearsal_script_patches_and_restores() -> None:
     """排练脚本的改/还原必须是逐字节可逆的。
 
     直接调用脚本里的函数，不跑完整构建（那要几十秒）。
+
+    这里**不写死当前版本号**：原来的写法把 ``0.1.0`` 当成字面量，于是每次
+    bump 版本都要回来改测试 —— 而改测试的人往往会顺手把断言改成新号，
+    测试就从"验证可逆性"退化成"验证我刚改的那个号"。真实版本从 pyproject
+    读，改回去时用它，升级版本号就不用动这个文件。
     """
     sys.path.insert(0, str(REPO / "scripts"))
     try:
@@ -94,11 +99,14 @@ def test_rehearsal_script_patches_and_restores() -> None:
         sys.path.pop(0)
 
     original = (REPO / "pyproject.toml").read_text(encoding="utf-8")
-    patched = set_version(original, "0.1.1rc1")
-    assert 'version = "0.1.1rc1"' in patched
-    assert 'version = "0.1.0"' not in patched
+    real = _from_pyproject()
+    assert real, "读不到仓库当前版本号，后面没法验证还原"
+
+    patched = set_version(original, "9.9.9rc1")
+    assert 'version = "9.9.9rc1"' in patched
+    assert f'version = "{real}"' not in patched, "旧版本号没被替换掉"
     # 再改回去必须与原文逐字节相同
-    assert set_version(patched, "0.1.0") == original
+    assert set_version(patched, real) == original
 
     assert is_prerelease("0.1.1rc1") is True
     assert is_prerelease("0.1.1.dev1") is True

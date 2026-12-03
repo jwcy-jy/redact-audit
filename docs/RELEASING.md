@@ -101,8 +101,19 @@ version — a stale wheel with the old version number will upload happily and
 leave you with two versions on the index.
 
 ```bash
-# 0. One-time
-pip install build twine
+# 0. One-time: dependencies and credentials.
+pip install build twine keyring
+
+#    Store each site's token once. Both go into the OS credential store under
+#    the key twine looks up, so no token ever lands in a file, an env var, or
+#    a shell history. --index defaults to testpypi, so the short form still
+#    means "TestPyPI".
+python scripts/pypi_login.py --index testpypi
+python scripts/pypi_login.py --index pypi
+
+#    Confirm both are readable before you need them.
+python scripts/pypi_login.py --index testpypi --check
+python scripts/pypi_login.py --index pypi --check
 
 # 1. Bump the version in pyproject.toml, update CHANGELOG-style notes,
 #    and make sure the working tree is what you want to publish.
@@ -110,15 +121,19 @@ git status --short
 
 # 2-5. Build, metadata gate, dry run on TestPyPI, reinstall from TestPyPI.
 #      One command. Refuses a non-prerelease version unless --allow-plain.
-export TWINE_USERNAME=__token__
-export TWINE_PASSWORD="$(cat ~/.testpypi-token)"
+#      Credentials come from the keyring automatically — nothing to export.
 python scripts/pypi_rehearse.py --version 0.1.1rc1 --upload
 
-# 6. Only now, the real thing
+# 6. Only now, the real thing. Reads the pypi entry from the keyring.
 twine upload dist/*
 git tag "v<version>"
 git push --tags
 ```
+
+If you would rather not use the credential store, `TWINE_USERNAME` /
+`TWINE_PASSWORD` still take precedence — the scripts read the environment
+first and only fall back to the keyring. Prefer the keyring: environment
+variables leak into process listings and CI logs.
 
 The script's stages, if you need to run them by hand:
 
@@ -148,7 +163,10 @@ Notes on the steps that have bitten us:
 - **Step 4 uses TestPyPI credentials, which are not your PyPI credentials.**
   Register separately at `https://test.pypi.org/account/register/`. A token from
   one service will not authenticate against the other. (TestPyPI does not
-  require 2FA to create a token; pypi.org does.)
+  require 2FA to create a token; pypi.org does.) `pypi_login.py` stores each
+  under its own keyring service name, so both can coexist; it refuses to store a
+  token whose embedded caveat names the other site, which catches the common
+  "copied the wrong one" mistake before upload.
 - **TestPyPI is immutable in exactly the same way.** A rehearsal that uploads
   `0.1.0` spends the `0.1.0` slot on TestPyPI too — the second rehearsal then
   needs a different number, and you cannot reuse the first. So rehearse with a
@@ -163,8 +181,15 @@ Notes on the steps that have bitten us:
 - **`--extra-index-url https://pypi.org/simple/` is required** even though the
   package has no dependencies: `pip` still resolves `pip`-level build
   requirements, and TestPyPI does not mirror them.
-- **Pass the token through the environment, never as a CLI argument.** Arguments
-  land in shell history and in the process list.
+- **Prefer the credential store over `TWINE_PASSWORD`.** A token passed in the
+  environment lands in the process list and in CI logs; `keyring` keeps it in
+  the OS credential store, encrypted per user account. Both scripts read the
+  environment first (so CI can still inject a secret) and fall back to the
+  keyring. Never pass a token as a CLI argument — that lands in shell history.
+  `pypi_login.py --check` applies the same site check to the environment
+  variable: a TestPyPI token left in `TWINE_PASSWORD` makes `--index pypi
+  --check` fail with exit code 2 instead of reporting a green light, because
+  `twine` itself does not distinguish the two and would use it against pypi.org.
 
 ---
 

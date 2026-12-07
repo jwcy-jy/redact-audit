@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "generator": "data/gen_vectors.py",
+  "seed": 20261201,
+  "positives": {
+    "count": 33,
+    "sha256_bytes": "6d385ffb5c7c883ba35f1c618175af35d75ca273f0b5edcbf066bbc21bffa856",
+    "sha256_canonical": "c4dc3a73f66b8925d34aae0cb58fe0a91287ed768de6a6380aeb66238016cc41",
+    "categories": {
+      "ai": 5,
+      "cloud": 4,
+      "credential": 5,
+      "messaging": 5,
+      "payment": 3,
+      "pii_cn": 5,
+      "pii_generic": 1,
+      "vcs": 5
+    }
+  },
+  "traps": {
+    "count": 31,
+    "sha256_bytes": "96135c923fd175e0000d13af0c48f1ae09138901568025216d76a91f5b1cba3f",
+    "sha256_canonical": "c5a513100ec53186f26392ea8dd233b734efeba36599740a45294f271ddee4fe",
+    "categories": {
+      "code": 5,
+      "credential": 3,
+      "encoding": 4,
+      "hash": 3,
+      "identifier": 7,
+      "network": 3,
+      "text": 4,
+      "time": 2
+    }
+  }
+}

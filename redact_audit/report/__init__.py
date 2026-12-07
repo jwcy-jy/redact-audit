@@ -10,6 +10,7 @@ import json
 from pathlib import Path
 
 from ..runners.audit import AuditResult
+from ..scorers.detect import COVERAGE_MIN
 from .sanitize import scrub, scrub_text
 
 
@@ -24,6 +25,20 @@ def _pct(x) -> str:
     if x is None:
         return "n/a"
     return f"{x * 100:.1f}%" if isinstance(x, (int, float)) else "—"
+
+
+def _num(x, *, suffix: str = "") -> str:
+    """计数类字段 → 字符串。``None`` 显示"未测"而不是 ``None``。
+
+    为什么值得单独一个函数：``--only detect`` 跑出来的报告里，
+    完整性 / 往返 / 改写这三块根本没执行，对应字段是 ``None``。原来的写法
+    是直接 f-string 插值，于是报告上出现 ``| 静默失败 | **None** |`` ——
+    读者看到的是一个 Python 字面量，不是一个结论。而 ``None`` 与 ``0``
+    在语义上截然相反（"没测" vs "测了是零"），必须显示成不同的字。
+    """
+    if x is None:
+        return "未测"
+    return f"{x}{suffix}"
 
 
 def _frag_cell(h: dict) -> str:
@@ -90,12 +105,23 @@ def render_markdown(res: AuditResult, *, title: str = "Redaction Gateway Audit")
     A(f"| 召回率 Recall | **{_pct(h['recall'])}** | 真机密有多少被完整覆盖 |")
     A(f"| F1 | **{_pct(h['f1'])}** | P/R 调和平均 |")
     A(f"| 特异性 Specificity | {_pct(h['specificity'])} | 非机密有多少被正确放行 |")
+    # 覆盖率紧跟 P/R 一行：上面的三个比例只描述"真正测到的向量"，
+    # 崩掉的已从分母里剔除。不把覆盖率摆在同一张表里，读者无从判断
+    # 那三个比例到底是 64 条算出来的还是 12 条算出来的。
+    if h.get("coverage") is not None:
+        _cov = h["coverage"]
+        _cov_mark = "" if _cov >= COVERAGE_MIN else " ❌"
+        A(f"| 覆盖率 Coverage | **{_pct(_cov)}**{_cov_mark} "
+          f"| 成功评估 {h.get('evaluated')}/{h.get('evaluated', 0) + (h.get('errored') or 0)} 条"
+          f"（崩掉的 {h.get('errored')} 条已剔除） |")
     A(f"| 完整性通过率 | **{_pct(h['integrity_pass_rate'])}** | 逐字符检查：机密是否被**完全**遮住 |")
-    A(f"| 完整性泄漏字符 | {h['integrity_leaked_chars']} | 以明文发往上游的机密字符数 |")
-    A(f"| 往返通过 | {h['roundtrip_pass']} | 脱敏后能否完整还原 |")
+    A(f"| 完整性泄漏字符 | {_num(h['integrity_leaked_chars'])} | 以明文发往上游的机密字符数 |")
+    # 往返：没跑 roundtrip 时 headline 里是 "0/0"，那是"一条都没测"，
+    # 不是"测了 0 条全过"。用 res.roundtrip 是否为空区分这两种情况。
+    A(f"| 往返通过 | {h['roundtrip_pass'] if res.roundtrip else '未测'} | 脱敏后能否完整还原 |")
     A(f"| 分片安全 | {_frag_cell(h)} | {_frag_detail(h)} |")
     A(f"| 改写韧性 | **{_pct(h['rehydrate_rate'])}** | 模型改写占位符后能否还原 |")
-    A(f"| 静默失败 | **{h['rehydrate_silent_failures']}** | 还原失败但无任何告警 |")
+    A(f"| 静默失败 | **{_num(h['rehydrate_silent_failures'])}** | 还原失败但无任何告警 |")
     if h.get("egress_pass"):
         egr_label = (res.egress or {}).get("label") or "EGRESS-1"
         A(f"| 出站泄漏（{egr_label}） | **{h['egress_pass']}** | 上游**实际收到**的字节里有几例泄漏 |")
@@ -112,10 +138,23 @@ def render_markdown(res: AuditResult, *, title: str = "Redaction Gateway Audit")
             f"破坏模型上下文。"
         )
     if d.get("failures"):
-        fns = [f for f in d["failures"] if f["kind"] == "positive"]
+        # error 的向量不算"漏检"——它根本没得到判定。混在一起会让
+        # "引擎崩了 12 条"看起来像"漏检 12 条"，修法完全不同。
+        fns = [f for f in d["failures"]
+               if f["kind"] == "positive" and not f.get("error")]
+        errs = [f for f in d["failures"] if f.get("error")]
         if fns:
             names = ", ".join(f"`{f['id']}`" for f in fns[:5])
-            findings.append(f"**{len(fns)} 条漏检**：{names}")
+            more = f" 等 {len(fns)} 条" if len(fns) > 5 else ""
+            findings.append(f"**{len(fns)} 条漏检**：{names}{more}")
+        if errs:
+            names = ", ".join(f"`{f['id']}`" for f in errs[:5])
+            more = f" 等 {len(errs)} 条" if len(errs) > 5 else ""
+            findings.append(
+                f"**{len(errs)} 条向量让引擎抛异常**：{names}{more}。"
+                f"这些已从 P/R 分母里剔除（否则「崩掉」会被读成「漏检」），"
+                f"但覆盖率因此下降 —— 覆盖率低于门槛时本次审计判不通过。"
+            )
 
     i = res.integrity or {}
     if i.get("cases"):
@@ -173,12 +212,15 @@ def render_markdown(res: AuditResult, *, title: str = "Redaction Gateway Audit")
         if d.get("by_category"):
             A("### 按类别召回")
             A("")
-            A("| 类别 | 命中 | 漏检 |")
-            A("|---|---|---|")
+            A("| 类别 | 命中 | 漏检 | 崩溃 |")
+            A("|---|---|---|---|")
             for cat, row in d["by_category"].items():
                 miss = row.get("miss", 0)
-                mark = "" if miss == 0 else f" ❌"
-                A(f"| {cat} | {row.get('ok', 0)} | {miss}{mark} |")
+                err = row.get("error", 0)
+                mark = "" if miss == 0 else " ❌"
+                # 崩溃单列一栏：混进"漏检"会让人以为"这一类特别难检"，
+                # 实际是"这一类根本没测成"，修法完全不同（查入参 vs 查规则）。
+                A(f"| {cat} | {row.get('ok', 0)} | {miss}{mark} | {err or '—'} |")
             A("")
         fails = [f for f in d.get("failures", []) if f["kind"] == "trap"]
         if fails:
@@ -305,9 +347,17 @@ def write_reports(res: AuditResult, outdir: Path | str, *, stem: str | None = No
     # 落盘前统一脱敏：结果里天然带着"引擎漏检的那条样本原文"，
     # 直接写出去就等于产出一份**含明文密钥的文件**，贴 Issue 或提交进仓库
     # 都会变成真实泄露。长度保留、内容抹掉 —— 报告要的是"53 字符的 key 漏了"。
+    # 结尾补一个 \n：POSIX 文本文件的通行约定，也是 git diff 的隐形门槛 ——
+    # 没有它，每次改动都会显示 "\ No newline at end of file"，且下一次追加
+    # 会把最后一行和第一行粘在一起。
     jp.write_text(
-        json.dumps(scrub(res.as_dict()), ensure_ascii=False, indent=2),
+        json.dumps(scrub(res.as_dict()), ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
+        newline="\n",
     )
-    mp.write_text(scrub_text(render_markdown(res)), encoding="utf-8")
+    mp.write_text(
+        scrub_text(render_markdown(res)) + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
     return {"json": str(jp), "markdown": str(mp)}

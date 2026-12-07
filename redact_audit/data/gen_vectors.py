@@ -252,10 +252,14 @@ TRAPS = [
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    with (OUT / "positives.jsonl").open("w", encoding="utf-8") as f:
+    # newline="\n" 是必须的，不是风格问题：默认模式下 Windows 会写出 CRLF、
+    # Linux 写出 LF，同一份种子在两端产出**字节不同**的文件，`vectors.lock.json`
+    # 里记录的 sha256 就随平台漂移，"我跑的向量集等于基线那套"这句话当场失效。
+    # 锁死 LF 之后，两端产物逐字节一致，指纹才等价于仓库内的文件哈希。
+    with (OUT / "positives.jsonl").open("w", encoding="utf-8", newline="\n") as f:
         for v in POS:
             f.write(json.dumps(v, ensure_ascii=False) + "\n")
-    with (OUT / "traps.jsonl").open("w", encoding="utf-8") as f:
+    with (OUT / "traps.jsonl").open("w", encoding="utf-8", newline="\n") as f:
         for v in TRAPS:
             f.write(json.dumps(v, ensure_ascii=False) + "\n")
 

@@ -31,3 +31,5 @@ vectors/*.jsonl
 .DS_Store
 Thumbs.db
 desktop.ini
+PLAN-*.md
+docs/PLAN-*.md

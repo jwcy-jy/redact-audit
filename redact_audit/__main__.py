@@ -17,6 +17,7 @@ from . import __version__
 from .adapters import available_adapters, make_adapter
 from .report import render_markdown, write_reports
 from .runners.audit import run_audit
+from .scorers.detect import COVERAGE_MIN
 
 ALL_TESTS = ["detect", "integrity", "roundtrip", "frag", "rehydrate", "egress"]
 
@@ -118,8 +119,46 @@ def build_parser() -> argparse.ArgumentParser:
                    help="从 --out 下的历史结果横向对比（不重新跑）")
     p.add_argument("--adapters", default=None,
                    help="配合 --compare：只对比这些引擎，逗号分隔")
+    p.add_argument("--diff", nargs=2, default=None, metavar=("BEFORE", "AFTER"),
+                   help="逐向量比对两个结果目录（找出回归与修复，不重新跑）")
     p.add_argument("--version", action="version", version=f"redact_audit {__version__}")
     return p
+
+
+def _exit_code(h: dict) -> int:
+    """三态退出码。
+
+    * ``0`` 通过：没有硬失败，且覆盖率达标；
+    * ``1`` 不通过：真出了问题（泄漏 / 分片失败 / 静默失败 / 上游泄漏），
+      或者引擎大面积崩掉（覆盖率低于 ``_COVERAGE_MIN``）；
+    * ``2`` 用法/环境错误：由调用点直接 return，不经过这里。
+
+    **为什么不把"跳过"也算 1**：引擎没装（``skipped``）不是它测出来有问题，
+    是这一轮没测。CI 上"依赖没装"和"引擎有缺陷"要分开处理 —— 混成一个
+    非零码，最省事的修法就变成"把依赖装上让 CI 变绿"，而引擎的问题被埋掉。
+    跳过时返回 0，但 stdout 的 headline 里 ``skipped`` 有值，``--quiet`` 也看得见。
+
+    **覆盖率为什么要卡**：崩掉的向量已从 P/R 里剔除（见 ``scorers/detect.py``），
+    剔除后 P/R 只描述真正测到的部分。这是对的，但它带来一个新风险 ——
+    一个只跑成一半的引擎，P/R 可能比跑完全程的还漂亮。所以覆盖不足必须
+    单独判不合格，不能让"测的少"变成"分高"。
+    """
+    if h.get("skipped"):
+        return 0
+    if (h.get("integrity_leaked_chars") or 0) > 0:
+        return 1
+    if h.get("frag_ok") is False:
+        return 1
+    if (h.get("rehydrate_silent_failures") or 0) > 0:
+        return 1
+    if h.get("egress_control_ok") is False:
+        return 1
+    if (h.get("egress_leaked_chars") or 0) > 0:
+        return 1
+    cov = h.get("coverage")
+    if cov is not None and cov < COVERAGE_MIN:
+        return 1
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -163,6 +202,43 @@ def main(argv: list[str] | None = None) -> int:
         print(f"[written] {out['json']}")
         return 0
 
+    # ── diff：逐向量比对两个结果目录 ──────────────────────────
+    if args.diff:
+        from .report.diff import diff_dirs, render_diff, write_diff
+        from .runners import vectors as _vectors
+
+        before, after = args.diff
+        # 判 MASKED 需要"这次到底跑过哪些向量"。结果 JSON 只存 failures，
+        # 所以全集只能从向量集本身取 —— 拿不到就降级（diff_dirs 会挂 warning），
+        # 绝不能在缺全集时把"这次没跑这条"当成"修好了"。
+        known: set[str] | None = None
+        try:
+            known = {v["id"] for v in _vectors.load_positives()}
+            known |= {v["id"] for v in _vectors.load_traps()}
+        except Exception as e:
+            print(f"[warn] 读不到当前向量集，diff 会降级为只比对共同失败项："
+                  f"{type(e).__name__}: {e}", file=sys.stderr)
+
+        only = ([s.strip() for s in args.adapters.split(",") if s.strip()]
+                if args.adapters else None)
+        d = diff_dirs(before, after, known_ids=known, only=only)
+        if not d.adapters:
+            # 没有共同引擎 —— 可能是路径写错、也可能是两边完全不同的引擎集。
+            # 无论哪种，产出一份"0 回归"的报告都是误导：用户会以为比过了。
+            print(f"error: {before} 与 {after} 没有可比的共同引擎"
+                  + ("" if d.warnings else "（两边都为空或路径不存在）"),
+                  file=sys.stderr)
+            for w in d.warnings:
+                print(f"  - {w}", file=sys.stderr)
+            return 2
+        out = write_diff(d, args.out)
+        print(render_diff(d))
+        print()
+        print(f"[written] {out['markdown']}")
+        print(f"[written] {out['json']}")
+        # 有回归 → 1，便于 CI 卡"这次改动弄坏了别的引擎"
+        return 1 if d.has_regressions else 0
+
     try:
         adapter = make_adapter(args.adapter)
     except KeyError as e:
@@ -170,15 +246,47 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     only = _parse_only(args.only)
-    res = run_audit(adapter, include=only)
+    # --vectors 有三种形态，别混成一个参数：
+    #   all / positives / traps  → 过滤向量集（只看哪一半）
+    #   其它值且是已存在的目录   → 自定义向量根目录（vector_root）
+    #   其它值且不存在           → 用法错误，直接 2，不要静默当成 all
+    # 以前 --vectors 声明了却完全没传下去：`--vectors traps` 照样跑全套，
+    # 报告上的数字与用户以为的完全不同，而且不会报任何错。
+    vec_arg = (args.vectors or "all").strip()
+    vector_root = None
+    vectors_filter = "all"
+    if vec_arg.lower() in ("all", "positives", "traps"):
+        vectors_filter = vec_arg.lower()
+    else:
+        candidate = Path(vec_arg).expanduser()
+        if candidate.is_dir():
+            vector_root = candidate
+        else:
+            print(
+                f"error: --vectors {vec_arg!r} 既不是 all/positives/traps，"
+                f"也不是存在的目录",
+                file=sys.stderr,
+            )
+            return 2
+
+    res = run_audit(adapter, include=only, vector_root=vector_root,
+                    vectors_filter=vectors_filter)
 
     paths = write_reports(res, args.out)
 
-    if args.json:
-        print(json.dumps(res.as_dict(), ensure_ascii=False, indent=2))
-        return 0
-
     h = res.headline()
+    rc = _exit_code(h)
+
+    if args.json:
+        # **必须过 scrub**：完整 JSON 里有 detect.failures[].missed[]，那是
+        # 引擎漏掉的样本原文 —— 也就是真凭据。以前这里直出 as_dict()，
+        # 于是 `--json > result.json` 会把明文凭据写进终端、CI 日志、
+        # 以及用户随手贴出去的 gist。落盘的 out/*.json 早就过 scrub 了，
+        # stdout 这条路却漏着，属于同一个漏洞的另一半。
+        from .report.sanitize import scrub
+        print(json.dumps(scrub(res.as_dict()), ensure_ascii=False, indent=2))
+        return rc
+
     if args.quiet:
         print(json.dumps(h, ensure_ascii=False))
     else:
@@ -187,15 +295,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"[written] {paths['markdown']}")
         print(f"[written] {paths['json']}")
 
-    # 退出码：有完整性泄漏 / 分片失败 / 静默失败 / 上游泄漏 → 非零，便于 CI 卡门
-    hard_fail = (
-        (h.get("integrity_leaked_chars") or 0) > 0
-        or h.get("frag_ok") is False
-        or (h.get("rehydrate_silent_failures") or 0) > 0
-        or h.get("egress_control_ok") is False
-        or (h.get("egress_leaked_chars") or 0) > 0
-    )
-    return 1 if hard_fail else 0
+    return rc
 
 
 if __name__ == "__main__":

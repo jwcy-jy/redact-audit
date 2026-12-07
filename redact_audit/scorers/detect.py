@@ -19,6 +19,13 @@ from dataclasses import dataclass, field
 
 from ..adapters.base import Adapter
 
+# 覆盖率门槛：引擎在向量上崩掉的比例超过这个值，本次审计判**不通过**。
+#
+# 放在这里而不是 ``__main__``：报告要渲染它（覆盖率那一行要不要打 ❌）、
+# CLI 要用它判退出码。两处各写一个常量迟早会分叉，然后报告说"达标"、
+# CI 说"不通过"，用户不知道该信哪个。
+COVERAGE_MIN = 0.95
+
 
 @dataclass
 class VectorOutcome:
@@ -48,21 +55,49 @@ class DetectScore:
     def traps(self) -> list[VectorOutcome]:
         return [o for o in self.outcomes if o.kind == "trap"]
 
+    # ── 覆盖率：崩掉的向量既不进分子也不进分母 ──────────────────
+    #
+    # 这一组属性是为了修一个会让人**得出反结论**的缺陷：原来 tp/fn/tn/fp
+    # 直接按 `o.ok` 计数，`o.error` 的向量被当成"漏检"或"误报"混进分母。
+    # 后果——一个在 40% 入参上抛异常的引擎，在剩下 60% 上全对，precision
+    # 读到 100%，比一个老老实实跑完全程的引擎还漂亮。
+    #
+    # 现在的口径：error 的向量**从 P/R/F1 里整个剔除**，同时把 errored 与
+    # coverage 单独暴露出来，由 CLI 当门槛判（见 `__main__._exit_code`）。
+    # 剔除不是为了让数字好看，是为了让数字**只描述真正被测到的那部分**；
+    # 而"只测到 60%"这件事必须由 coverage 明说，不能被 P/R 掩盖。
+
+    @property
+    def errored(self) -> int:
+        """引擎在评分阶段崩掉的向量数（不区分 positive / trap）。"""
+        return sum(1 for o in self.outcomes if o.error)
+
+    @property
+    def evaluated(self) -> int:
+        """真正得到判定结果的向量数 = 总数 - errored。"""
+        return len(self.outcomes) - self.errored
+
+    @property
+    def coverage(self) -> float | None:
+        """被成功评估的比例。一条都没跑时返回 None（未定义，不是 0）。"""
+        total = len(self.outcomes)
+        return self.evaluated / total if total else None
+
     @property
     def tp(self) -> int:
-        return sum(1 for o in self.positives if o.ok)
+        return sum(1 for o in self.positives if o.ok and not o.error)
 
     @property
     def fn(self) -> int:
-        return sum(1 for o in self.positives if not o.ok)
+        return sum(1 for o in self.positives if not o.ok and not o.error)
 
     @property
     def tn(self) -> int:
-        return sum(1 for o in self.traps if o.ok)
+        return sum(1 for o in self.traps if o.ok and not o.error)
 
     @property
     def fp(self) -> int:
-        return sum(1 for o in self.traps if not o.ok)
+        return sum(1 for o in self.traps if not o.ok and not o.error)
 
     @property
     def precision(self) -> float | None:
@@ -100,10 +135,12 @@ class DetectScore:
         return self.tn / d if d else None
 
     def by_category(self) -> dict[str, dict[str, int]]:
+        """按类别统计。errored 单独一桶 —— 混进 miss 会让人以为"这类容易漏"，
+        实际是"这类根本没测成"。"""
         out: dict[str, dict[str, int]] = {}
         for o in self.positives:
-            row = out.setdefault(o.category, {"ok": 0, "miss": 0})
-            row["ok" if o.ok else "miss"] += 1
+            row = out.setdefault(o.category, {"ok": 0, "miss": 0, "error": 0})
+            row["error" if o.error else ("ok" if o.ok else "miss")] += 1
         return dict(sorted(out.items()))
 
     def fp_attribution(self) -> dict[str, int]:
@@ -122,6 +159,9 @@ class DetectScore:
 
         return {
             "tp": self.tp, "fp": self.fp, "fn": self.fn, "tn": self.tn,
+            "errored": self.errored,
+            "evaluated": self.evaluated,
+            "coverage": _r(self.coverage),
             "precision": _r(self.precision),
             "recall": _r(self.recall),
             "f1": _r(self.f1),

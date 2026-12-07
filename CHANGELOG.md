@@ -12,6 +12,115 @@ reused, so every entry below corresponds to a distinct released artefact.
 
 Nothing yet.
 
+## [0.1.4] - 2026-12-07
+
+Documentation and release hygiene for the 0.1.2–0.1.4 changes. No audit
+semantics changed in this release.
+
+### Added
+
+- `SECURITY.md` — supported versions, a private reporting channel, and an
+  explicit scope: a low score is a finding about the *engine under test*, not
+  about the auditor; the synthetic literals and `<redacted:...>` markers are
+  expected. Plaintext from the vector set in a report, a committed file, or
+  stdout is in scope.
+- README (English and 简体中文) — document `--vectors positives|traps`,
+  the three-value exit code, `--diff`, the vector lock and its cross-machine
+  limit, and the new `diff.py` / `known_secrets.py` / `vectors.py` modules.
+
+### Changed
+
+- Version bumped 0.1.1 → 0.1.4; `docs/RELEASING.md` examples no longer pin a
+  specific historical version.
+
+### Notes
+
+- Full suite: 177 passed.
+
+## [0.1.3] - 2026-12-07
+
+### Added
+
+- `--diff BEFORE AFTER` and `report/diff.py` — compare two result directories
+  **vector by vector** instead of comparing aggregate F1. Four states per
+  vector (masked / leak / error / missing): a regression is counted even when
+  the net F1 goes up, because "five fixed and two broken" is still two new
+  exposures. Unknown state is preserved so a downgraded mode cannot silently
+  turn "not in failures" into "passed".
+- `scripts/update_baseline.py` — refresh the committed baseline from a run.
+  A skipped engine never overwrites a real measurement already in the
+  baseline: doing so would exclude that engine from every future diff.
+- `tests/test_diff.py` (16 tests).
+
+### Changed
+
+- All ten baselines regenerated from one run (`scripts/_rerun_all.py`). The
+  archived `0.1.1/` snapshot is available for `redact-audit --diff
+  redact_audit/data/baseline/0.1.1 redact_audit/data/baseline`.
+
+### Fixed
+
+- No way to see whether a rule change fixed three vectors and broke two:
+  aggregate scores hid it.
+
+## [0.1.2] - 2026-12-07
+
+Audit correctness: stop leaking secrets through the auditor's own output, and
+give failure a single, explicit definition shared by the report and the CLI.
+
+### Added
+
+- `report/known_secrets.py` — shape rules alone cannot catch a literal whose
+  length falls below the minimum or whose shape is unusual, so report text is
+  also scrubbed against the known vector literals (≥12 chars). Degrades
+  silently: a reporting failure must never abort an audit.
+- `redact_audit/data/vectors.lock.json` + `scripts/gen_lock.py` — canonical
+  (line-ending-independent) sha256 of the generated vector set, verified after
+  generation. `python scripts/gen_lock.py --check` verifies in CI without
+  generating.
+- `redact_audit/data/baseline/0.1.1/` — archived 0.1.1 numbers, re-scrubbed
+  under the current rules, for vector-level regression comparison.
+- `tests/test_sanitize.py`, `tests/test_vectors_lock.py`,
+  `tests/test_exit_codes.py`.
+
+### Changed
+
+- `report/sanitize.py`: 21 → 26 shape rules. SendGrid now matches a single
+  segment; added Twilio, JWT, webhook, email, UnionPay and long-secret forms.
+  UnionPay runs **before** the 16-digit card rule (otherwise the card rule
+  consumes 16 of the 19 digits and the remainder leaks).
+- `scorers/detect.py`: errored vectors are excluded from P/R/F1 and counted
+  separately as `errored`; `coverage = evaluated / total` with a single
+  `COVERAGE_MIN = 0.95` shared by the report and the CLI. Two definitions of
+  the threshold would eventually disagree.
+- CLI exit codes: `0` clean or skipped — "I did not install it" is not a
+  defect, otherwise the cheapest way to make CI green is to install a
+  dependency; `1` hard failure (integrity leak, fragmentation failure, silent
+  failure, control failure, coverage below threshold); `2` usage error.
+- `--vectors` is now wired through (`all` / `positives` / `traps` / an existing
+  directory) and only changes the detect denominator.
+- `--json` output passes through `scrub()` before reaching stdout.
+- `report/compare.py`: coverage column first (before precision), because F1
+  describes only the vectors that were actually evaluated.
+- `report/__init__.py`: `None` renders as "未测" instead of the literal
+  `None`; "0/0" is no longer reported as a pass; the category recall table
+  gained a crash column.
+- `pyproject.toml`: `setuptools>=77` (measured: 76.1.0 fails on PEP 639
+  `project.license` as a string, 77.0.1 builds).
+- `gen_vectors.py` writes LF explicitly and `.gitattributes` pins LF, so the
+  committed lock does not drift with the platform's newline convention.
+
+### Fixed
+
+- `--json > result.json` wrote plaintext credentials into terminal and CI
+  logs; the regular report path was scrubbed, the JSON path was not.
+- `--vectors traps` was a no-op — the flag was declared but never passed down.
+- An engine error was double-counted as both FN and FP, making a broken engine
+  look worse than a merely inaccurate one.
+- `db-url` masking also swallowed the username (`postgres://:<redacted…>`);
+  the user is now preserved for diagnosis.
+- Reports showed literal `None`, and files ended without a newline.
+
 ## [0.1.1] - 2026-12-03
 
 A release-infrastructure release. The audit contract itself — `--list`,
@@ -112,6 +221,9 @@ First public release.
 - The "not tested is not failed" rule: an engine that could not run is
   reported as untested rather than scored zero.
 
-[Unreleased]: https://github.com/jwcy-jy/redact-audit/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/jwcy-jy/redact-audit/compare/v0.1.4...HEAD
+[0.1.4]: https://github.com/jwcy-jy/redact-audit/compare/v0.1.3...v0.1.4
+[0.1.3]: https://github.com/jwcy-jy/redact-audit/compare/v0.1.2...v0.1.3
+[0.1.2]: https://github.com/jwcy-jy/redact-audit/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/jwcy-jy/redact-audit/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/jwcy-jy/redact-audit/releases/tag/v0.1.0

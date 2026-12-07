@@ -130,10 +130,14 @@ pip install 'redact-audit[all]'       # everything, including llm-guard (~2GB of
 # full audit
 redact-audit --adapter cosy --vectors all
 
+# only a subset of the vector set (all / positives / traps, or a directory)
+redact-audit --adapter cosy --vectors positives
+redact-audit --adapter cosy --vectors traps
+
 # fastest useful subset
 redact-audit --adapter cosy --only detect,integrity
 
-# machine-readable
+# machine-readable (both are scrubbed before they reach stdout)
 redact-audit --adapter cosy --quiet     # overall verdict JSON only
 redact-audit --adapter cosy --json      # full JSON
 
@@ -143,13 +147,17 @@ redact-audit --list
 # compare: one table of the latest run per engine
 redact-audit --compare
 redact-audit --compare --adapters cosy,guard,mitmproxy
+
+# diff: compare two runs vector by vector, find regressions and fixes
+redact-audit --diff redact_audit/data/baseline/0.1.1 out
+redact-audit --diff out/old out/new --adapters cosy,guard --out out/diff
 ```
 
-Results go to `./out/`: a Markdown report plus a full JSON. `--compare` additionally writes `out/compare.md` and `out/compare.json`.
+Results go to `./out/`: a Markdown report plus a full JSON. `--compare` additionally writes `out/compare.md` and `out/compare.json`. `--diff` writes `<out>/diff.md` and `<out>/diff.json`.
 
-**Exit code**: integrity leak / fragmentation failure / silent failure → `1`, usable directly as a CI gate.
+**Exit code**: `0` = clean (or a skipped engine — "I did not install it" is not a defect), `1` = a hard failure (integrity leak / fragmentation failure / silent failure / control failure / coverage below 95%), `2` = usage error (bad `--vectors` value, or a `--diff` with no comparable adapters). Usable directly as a CI gate.
 
-The vector set is a generated artifact and is **not** shipped as plaintext (positive samples must contain realistic-looking credential literals). The generator *is* shipped, so a fresh install generates it on first run into the user cache directory. `REDACT_AUDIT_VECTORS` overrides the location.
+The vector set is a generated artifact and is **not** shipped as plaintext (positive samples must contain realistic-looking credential literals). The generator *is* shipped, so a fresh install generates it on first run into the user cache directory. `REDACT_AUDIT_VECTORS` overrides the location. A committed `redact_audit/data/vectors.lock.json` pins a canonical (line-ending-independent) sha256 of the generated set; on generation the lock is verified, so a silently regenerated or hand-edited vector set is reported instead of being scored against stale baselines. Run `python scripts/gen_lock.py --check` in CI to verify without generating. Note the consequence of the generated-artifact model: the lock guarantees *same machine, same bytes*, not *different machines, same vectors* — cross-machine comparability would require shipping the vectors, which is out of scope here.
 
 ### Three rules that make the comparison table trustworthy
 
@@ -256,16 +264,19 @@ redact_audit/
 │   └── cosy_bridge.mjs
 ├── runners/           the six test families
 │   ├── audit.py       orchestration; skipped and errors are kept separate
+│   ├── vectors.py     generated vector set + canonical-sha256 lock verification
 │   ├── roundtrip.py   + roundtrip_cases.py
 │   ├── frag.py        SPG-FRAG-1 (tri-state ok plus a skip field)
 │   ├── egress.py      EGRESS-1 (the bytes upstream actually received)
 │   └── rehydrate.py   SPG-REHYDRATE-1
 ├── scorers/
-│   ├── detect.py      P/R/F1 + false-positive attribution
+│   ├── detect.py      P/R/F1 (errored vectors excluded; coverage gate at 0.95)
 │   └── integrity.py   + integrity_cases.py  per-character coverage
 └── report/
     ├── __init__.py    single-engine report (_frag_cell / _frag_detail handle tri-state)
     ├── compare.py     cross-engine table (_fmt distinguishes tri-state from numeric None)
+    ├── diff.py        vector-by-vector diff (four states, regressions counted absolutely)
+    ├── known_secrets.py  known-literal backstop, so report text never carries a real secret
     └── sanitize.py    masks secret-shaped substrings before anything is written to disk
 ```
 

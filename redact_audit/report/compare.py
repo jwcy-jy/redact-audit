@@ -20,11 +20,18 @@ from pathlib import Path
 
 from ..adapters import adapter_is_control
 from ..runners.audit import AuditResult
+from ..scorers.detect import COVERAGE_MIN
 from .sanitize import scrub, scrub_text
 
 
 # 表格列：键 → (表头, 是否越大越好, 格式化)
+#
+# **覆盖率排在最前面**，在 precision 之前。这张表按 F1 排序，而 F1 只描述
+# "真正测到的向量"（崩掉的已从分母剔除）。如果覆盖率排在后面，读者先看到
+# 一行漂亮的 F1、再看到 60% 的覆盖率，很容易把前者的权重给得过高。
+# 让"测了多少"先入眼，是这张表唯一能防住"测得少反而分高"的手段。
 _COLUMNS: list[tuple[str, str, bool | None, str]] = [
+    ("coverage", "覆盖率", True, "pct"),
     ("precision", "精确率", True, "pct"),
     ("recall", "召回率", True, "pct"),
     ("f1", "F1", True, "pct"),
@@ -97,7 +104,13 @@ def render_compare(results: list[AuditResult], *, title: str = "脱敏网关横�
             row += ["— 跳过 —"] + [""] * (len(_COLUMNS) - 1)
         else:
             for key, _label, _better, kind in _COLUMNS:
-                row.append(_fmt(h.get(key), kind))
+                cell = _fmt(h.get(key), kind)
+                # 覆盖率不达标当场标 ❌：这张表按 F1 排序，一个覆盖率 60%
+                # 却排在首位的行，必须让读者在同一格里就看到它为什么不该被信。
+                if key == "coverage" and isinstance(h.get(key), (int, float)) \
+                        and h[key] < COVERAGE_MIN:
+                    cell += " ❌"
+                row.append(cell)
         A("| " + " | ".join(row) + " |")
     A("")
 
@@ -168,7 +181,11 @@ def write_compare(results: list[AuditResult], outdir: str | Path,
     out.mkdir(parents=True, exist_ok=True)
     md = out / f"{stem}.md"
     js = out / f"{stem}.json"
-    md.write_text(scrub_text(render_compare(results)), encoding="utf-8")
+    # compare.json 只装 adapter/mode/version/headline —— 不含 failures，
+    # 也就没有"引擎漏检的样本原文"。scrub 仍照跑一遍：以后谁往这里加字段
+    # （比如某个引擎的 detail 串），不会因为"这个文件不需要脱敏"而漏掉。
+    md.write_text(scrub_text(render_compare(results)) + "\n",
+                  encoding="utf-8", newline="\n")
     js.write_text(
         json.dumps(
             scrub([
@@ -182,7 +199,8 @@ def write_compare(results: list[AuditResult], outdir: str | Path,
             ]),
             ensure_ascii=False,
             indent=2,
-        ),
+        ) + "\n",
         encoding="utf-8",
+        newline="\n",
     )
     return {"markdown": str(md), "json": str(js)}

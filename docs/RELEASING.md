@@ -123,7 +123,7 @@ git status --short
 # 2-5. Build, metadata gate, dry run on TestPyPI, reinstall from TestPyPI.
 #      One command. Refuses a non-prerelease version unless --allow-plain.
 #      Credentials come from the keyring automatically — nothing to export.
-python scripts/pypi_rehearse.py --version 0.1.1rc1 --upload
+python scripts/pypi_rehearse.py --version 0.1.5rc1 --upload   # example: rehearse with a pre-release of the NEXT version
 
 # 6. Only now, the real thing. Reads the pypi entry from the keyring.
 twine upload dist/*

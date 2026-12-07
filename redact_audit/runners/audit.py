@@ -59,6 +59,11 @@ class AuditResult:
             "recall": d.get("recall"),
             "f1": d.get("f1"),
             "specificity": d.get("specificity"),
+            # 覆盖率：崩掉的向量已从 P/R/F1 里剔除，这里必须把"到底测了多少"明说，
+            # 否则一个只跑成 60% 的引擎会拿着漂亮的 P/R 排在第一位。
+            "errored": d.get("errored"),
+            "evaluated": d.get("evaluated"),
+            "coverage": d.get("coverage"),
             "integrity_pass_rate": i.get("pass_rate"),
             "integrity_leaked_chars": i.get("leaked_chars_total"),
             "roundtrip_pass": f"{r.get('passed', 0)}/{r.get('total', 0)}",
@@ -79,6 +84,7 @@ def run_audit(
     *,
     vector_root=None,
     include: set[str] | None = None,
+    vectors_filter: str | None = None,
 ) -> AuditResult:
     """include 控制跑哪些：{'detect','integrity','roundtrip','frag','rehydrate','egress'}
 
@@ -88,6 +94,11 @@ def run_audit(
     但**支持 egress 的适配器默认就该跑**：不跑 egress 的报告只能证明
     "引擎说自己遮了"，而这正是本项目要反对的东西。默认值按
     ``adapter.capabilities().get("egress")`` 决定，调用方显式传 include 时才覆盖。
+
+    ``vectors_filter`` 控制用哪半套向量：``None``/``"all"`` 全跑、
+    ``"positives"`` 只跑真阳性、``"traps"`` 只跑陷阱。**只作用于 detect**：
+    integrity / roundtrip / frag / rehydrate / egress 用的是各自写死的用例，
+    与向量集无关，按"向量集"过滤它们没有意义。
     """
     if include is None:
         include = {"detect", "integrity", "roundtrip", "frag", "rehydrate"}
@@ -129,6 +140,12 @@ def run_audit(
         try:
             pos = vectors.load_positives(vector_root)
             trp = vectors.load_traps(vector_root)
+            # --vectors 的过滤放在这里：只用一半向量时，P/R 的分母本来就该只算那一半。
+            vf = (vectors_filter or "all").strip().lower()
+            if vf == "positives":
+                trp = []
+            elif vf == "traps":
+                pos = []
             sc = detect_scorer.score(adapter, pos, trp)
             res.detect = sc.as_dict()
         except Exception as e:

@@ -1,0 +1,25 @@
+# 统一换行：这是 vectors.lock.json 里 sha256_bytes 能在任何机器上复现的前提。
+# Windows 上 core.autocrlf=true 时，若不加这些规则，checkout 出来就是 CRLF，
+# 字节哈希立刻与 lock 不符，verify_lock 会报"多半是换行风格不同"。
+* text=auto eol=lf
+
+# 向量集：生成器已经用 newline="\n" 锁死 LF，这里再保证 checkout 不改它。
+vectors/*.jsonl text eol=lf
+
+# 基线结果与 lock：内容哈希/字节哈希都依赖它，同样锁 LF。
+redact_audit/data/baseline/*.json text eol=lf
+redact_audit/data/*.json text eol=lf
+
+# 文档与脚本：锁 LF 只为了让 diff 稳定，不参与任何哈希。
+*.md text eol=lf
+*.py text eol=lf
+*.toml text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+
+# 二进制：别让 git 尝试做换行转换。
+*.png binary
+*.jpg binary
+*.gif binary
+*.whl binary
+*.tar.gz binary

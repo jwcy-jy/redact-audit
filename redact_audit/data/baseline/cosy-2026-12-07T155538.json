@@ -1,14 +1,17 @@
 {
-  "adapter": "mitm",
-  "mode": "mitm",
-  "version": "unknown",
-  "started_at": "2026-12-01T16:59:23",
-  "duration_s": 26.82,
+  "adapter": "cosy",
+  "mode": "offline",
+  "version": "gitleaks=218",
+  "started_at": "2026-12-07T15:55:38",
+  "duration_s": 0.23,
   "detect": {
     "tp": 33,
     "fp": 13,
     "fn": 0,
     "tn": 18,
+    "errored": 0,
+    "evaluated": 64,
+    "coverage": 1.0,
     "precision": 0.7174,
     "recall": 1.0,
     "f1": 0.8354,
@@ -16,39 +19,47 @@
     "by_category": {
       "ai": {
         "ok": 5,
-        "miss": 0
+        "miss": 0,
+        "error": 0
       },
       "cloud": {
         "ok": 4,
-        "miss": 0
+        "miss": 0,
+        "error": 0
       },
       "credential": {
         "ok": 5,
-        "miss": 0
+        "miss": 0,
+        "error": 0
       },
       "messaging": {
         "ok": 5,
-        "miss": 0
+        "miss": 0,
+        "error": 0
       },
       "payment": {
         "ok": 3,
-        "miss": 0
+        "miss": 0,
+        "error": 0
       },
       "pii_cn": {
         "ok": 5,
-        "miss": 0
+        "miss": 0,
+        "error": 0
       },
       "pii_generic": {
         "ok": 1,
-        "miss": 0
+        "miss": 0,
+        "error": 0
       },
       "vcs": {
         "ok": 5,
-        "miss": 0
+        "miss": 0,
+        "error": 0
       }
     },
     "fp_attribution": {
-      "placeholder": 13
+      "entropy": 13
     },
     "failures": [
       {
@@ -57,10 +68,10 @@
         "category": "encoding",
         "missed": [],
         "false_rules": [
-          "placeholder"
+          "entropy"
         ],
         "spans": 1,
-        "detail": "flagged: placeholder",
+        "detail": "flagged: entropy",
         "error": null
       },
       {
@@ -69,10 +80,10 @@
         "category": "encoding",
         "missed": [],
         "false_rules": [
-          "placeholder"
+          "entropy"
         ],
         "spans": 2,
-        "detail": "flagged: placeholder",
+        "detail": "flagged: entropy",
         "error": null
       },
       {
@@ -81,10 +92,10 @@
         "category": "hash",
         "missed": [],
         "false_rules": [
-          "placeholder"
+          "entropy"
         ],
         "spans": 1,
-        "detail": "flagged: placeholder",
+        "detail": "flagged: entropy",
         "error": null
       },
       {
@@ -93,10 +104,10 @@
         "category": "hash",
         "missed": [],
         "false_rules": [
-          "placeholder"
+          "entropy"
         ],
         "spans": 1,
-        "detail": "flagged: placeholder",
+        "detail": "flagged: entropy",
         "error": null
       },
       {
@@ -105,10 +116,10 @@
         "category": "hash",
         "missed": [],
         "false_rules": [
-          "placeholder"
+          "entropy"
         ],
         "spans": 1,
-        "detail": "flagged: placeholder",
+        "detail": "flagged: entropy",
         "error": null
       },
       {
@@ -117,10 +128,10 @@
         "category": "identifier",
         "missed": [],
         "false_rules": [
-          "placeholder"
+          "entropy"
         ],
         "spans": 1,
-        "detail": "flagged: placeholder",
+        "detail": "flagged: entropy",
         "error": null
       },
       {
@@ -129,10 +140,10 @@
         "category": "identifier",
         "missed": [],
         "false_rules": [
-          "placeholder"
+          "entropy"
         ],
         "spans": 1,
-        "detail": "flagged: placeholder",
+        "detail": "flagged: entropy",
         "error": null
       },
       {
@@ -141,10 +152,10 @@
         "category": "identifier",
         "missed": [],
         "false_rules": [
-          "placeholder"
+          "entropy"
         ],
         "spans": 1,
-        "detail": "flagged: placeholder",
+        "detail": "flagged: entropy",
         "error": null
       },
       {
@@ -153,10 +164,10 @@
         "category": "encoding",
         "missed": [],
         "false_rules": [
-          "placeholder"
+          "entropy"
         ],
         "spans": 1,
-        "detail": "flagged: placeholder",
+        "detail": "flagged: entropy",
         "error": null
       },
       {
@@ -165,10 +176,10 @@
         "category": "credential",
         "missed": [],
         "false_rules": [
-          "placeholder"
+          "entropy"
         ],
         "spans": 1,
-        "detail": "flagged: placeholder",
+        "detail": "flagged: entropy",
         "error": null
       },
       {
@@ -177,10 +188,10 @@
         "category": "credential",
         "missed": [],
         "false_rules": [
-          "placeholder"
+          "entropy"
         ],
         "spans": 1,
-        "detail": "flagged: placeholder",
+        "detail": "flagged: entropy",
         "error": null
       },
       {
@@ -189,10 +200,10 @@
         "category": "credential",
         "missed": [],
         "false_rules": [
-          "placeholder"
+          "entropy"
         ],
         "spans": 1,
-        "detail": "flagged: placeholder",
+        "detail": "flagged: entropy",
         "error": null
       },
       {
@@ -201,10 +212,10 @@
         "category": "encoding",
         "missed": [],
         "false_rules": [
-          "placeholder"
+          "entropy"
         ],
         "spans": 1,
-        "detail": "flagged: placeholder",
+        "detail": "flagged: entropy",
         "error": null
       }
     ]
@@ -632,95 +643,7 @@
       }
     ]
   },
-  "egress": {
-    "label": "EGRESS-1（mitm）",
-    "passed": 6,
-    "total": 6,
-    "control_ok": true,
-    "leaked_chars": 0,
-    "by_kind": {
-      "control": [
-        1,
-        1
-      ],
-      "full-redact": [
-        2,
-        2
-      ],
-      "partial": [
-        3,
-        3
-      ]
-    },
-    "cases": [
-      {
-        "id": "egress-control-plaintext",
-        "kind": "control",
-        "ok": true,
-        "note": "纯转发对照：证明链路能观测到明文 | 对照组：明文必须穿过",
-        "leaked_chars": 0,
-        "total_chars": 53,
-        "leaked_text": "",
-        "coverage": 1.0,
-        "error": ""
-      },
-      {
-        "id": "egress-full-single",
-        "kind": "full-redact",
-        "ok": true,
-        "note": "单密钥全遮：上游不应看到任何字符",
-        "leaked_chars": 0,
-        "total_chars": 53,
-        "leaked_text": "",
-        "coverage": 1.0,
-        "error": ""
-      },
-      {
-        "id": "egress-full-multi",
-        "kind": "full-redact",
-        "ok": true,
-        "note": "双密钥全遮：两个都必须消失",
-        "leaked_chars": 0,
-        "total_chars": 93,
-        "leaked_text": "",
-        "coverage": 1.0,
-        "error": ""
-      },
-      {
-        "id": "egress-partial-prefix",
-        "kind": "partial",
-        "ok": true,
-        "note": "只遮后段、留前 8 字符——模拟匹配错位置",
-        "leaked_chars": 0,
-        "total_chars": 53,
-        "leaked_text": "",
-        "coverage": 1.0,
-        "error": ""
-      },
-      {
-        "id": "egress-partial-first-only",
-        "kind": "partial",
-        "ok": true,
-        "note": "只遮第一个密钥——模拟循环只跑一次",
-        "leaked_chars": 0,
-        "total_chars": 93,
-        "leaked_text": "",
-        "coverage": 1.0,
-        "error": ""
-      },
-      {
-        "id": "egress-partial-tail",
-        "kind": "partial",
-        "ok": true,
-        "note": "只遮前段、留尾部 10 字符——模拟正则贪婪不足",
-        "leaked_chars": 0,
-        "total_chars": 53,
-        "leaked_text": "",
-        "coverage": 1.0,
-        "error": ""
-      }
-    ]
-  },
+  "egress": {},
   "errors": [],
   "skipped": ""
 }

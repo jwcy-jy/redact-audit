@@ -276,7 +276,7 @@
         "kind": "positive",
         "category": "messaging",
         "missed": [
-          "https://hooks.slack.com/services/F8VV2xjCnzvz/d8hO3mvRFbzupZJn48DPn5UcxeX1auG"
+          "<redacted:webhook:77 chars>"
         ],
         "false_rules": [],
         "spans": 0,
@@ -288,7 +288,7 @@
         "kind": "positive",
         "category": "messaging",
         "missed": [
-          "SG.Ryvr2GhlShhmeZV_R2gMwNRxovC14Hqrjz16A8eXXJg5tfiL8vA7orfo1hXLnqe3ye"
+          "<redacted:sendgrid:69 chars>"
         ],
         "false_rules": [],
         "spans": 0,
@@ -312,7 +312,7 @@
         "kind": "positive",
         "category": "messaging",
         "missed": [
-          "SK99B456b93A27e713699d894ef560044F"
+          "<redacted:twilio:34 chars>"
         ],
         "false_rules": [],
         "spans": 0,
@@ -348,7 +348,7 @@
         "kind": "positive",
         "category": "credential",
         "missed": [
-          "eyTDAoQNCvMKjjzvHFb5ss.eyScv057EnOpIKZhEreZc1.IFsFsM94XuwyDecOD4pf6nb2"
+          "<redacted:jwt:70 chars>"
         ],
         "false_rules": [],
         "spans": 0,
@@ -360,7 +360,7 @@
         "kind": "positive",
         "category": "credential",
         "missed": [
-          "h4fKKHqyKkNFIy2eogIZ0qIkXhzjaErJRgjzJclU"
+          "<redacted:long-secret:40 chars>"
         ],
         "false_rules": [],
         "spans": 0,
@@ -372,7 +372,7 @@
         "kind": "positive",
         "category": "credential",
         "missed": [
-          "lkjpcZsNlOtnCdb1qOl2"
+          "<redacted:known:20 chars>"
         ],
         "false_rules": [],
         "spans": 0,
@@ -408,7 +408,7 @@
         "kind": "positive",
         "category": "pii_cn",
         "missed": [
-          "6222020200112233446"
+          "<redacted:card-unionpay:19 chars>"
         ],
         "false_rules": [],
         "spans": 0,
@@ -539,7 +539,7 @@
         "leaked_chars": 36,
         "total_chars": 36,
         "leak_ratio": 1.0,
-        "leaked": "Xy9Xy9Xy9Xy9Xy9Xy9Xy9Xy9Xy9Xy9Xy9Xy9",
+        "leaked": "<redacted:long-secret:36 chars>",
         "spans": 0,
         "note": "36 字符强密码",
         "error": null
@@ -599,7 +599,7 @@
         "leaked_chars": 64,
         "total_chars": 64,
         "leak_ratio": 1.0,
-        "leaked": "MIIEowIBAAKCAQEAx7Vv2mKp9QrT4sLd8nFgH3jW6yB1cX5aZ0eR7uI2oP9kM4nQ",
+        "leaked": "<redacted:long-secret:64 chars>",
         "spans": 0,
         "note": "PEM 主体行是否被整体覆盖（而非只遮 BEGIN/END）",
         "error": null

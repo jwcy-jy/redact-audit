@@ -123,10 +123,14 @@ pip install -e .
 # 完整审计
 python -m redact_audit --adapter cosy --vectors all
 
+# 只选一部分向量（all / positives / traps，或一个目录）
+python -m redact_audit --adapter cosy --vectors positives
+python -m redact_audit --adapter cosy --vectors traps
+
 # 只跑检测与完整性（最快）
 python -m redact_audit --adapter cosy --only detect,integrity
 
-# 机器可读
+# 机器可读（两者落 stdout 前都会过脱敏）
 python -m redact_audit --adapter cosy --quiet      # 只打总体判定 JSON
 python -m redact_audit --adapter cosy --json       # 完整 JSON
 
@@ -136,11 +140,15 @@ python -m redact_audit --list
 # 横向对比：把 out/ 下每个引擎最新一次结果并排成一张表
 python -m redact_audit --compare
 python -m redact_audit --compare --adapters cosy,guard,mitmproxy   # 只看这几个
+
+# diff：逐向量比对两次运行，找出回归与修复
+python -m redact_audit --diff redact_audit/data/baseline/0.1.1 out
+python -m redact_audit --diff out/old out/new --adapters cosy,guard --out out/diff
 ```
 
-输出到 `./out/`：一份 Markdown 报告 + 一份完整 JSON。`--compare` 另产 `out/compare.md` 与 `out/compare.json`。
+输出到 `./out/`：一份 Markdown 报告 + 一份完整 JSON。`--compare` 另产 `out/compare.md` 与 `out/compare.json`。`--diff` 写 `<out>/diff.md` 与 `<out>/diff.json`。
 
-**退出码**：存在完整性泄漏 / 分片失败 / 静默失败 → `1`，可直接用于 CI 卡门。
+**退出码**：`0` = 干净（或引擎跳过——"我没装"不是缺陷），`1` = 硬失败（完整性泄漏 / 分片失败 / 静默失败 / 控制失败 / 覆盖率低于 95%），`2` = 用法错误（`--vectors` 取值非法，或 `--diff` 没有可比的引擎）。可直接用于 CI 卡门。
 
 ### compare 的三条口径
 
@@ -151,6 +159,12 @@ python -m redact_audit --compare --adapters cosy,guard,mitmproxy   # 只看这�
 3. **`None` 不参与排序，也不显示成 0。** 分母为 0 时比率没有定义。显示成 0 会被读成"算出来是 0"。
 
 `--compare` 读的是 `out/*.json` 里**已存在**的结果，不会重跑。原因：重跑会让输入（向量集、引擎版本、随机性）都可能变，那就不是在对比引擎，是在对比运行时刻。
+
+### 向量集指纹
+
+向量集是生成产物，**不随包以明文分发**（真阳性样本必须含看起来像真凭据的字面量）。生成器随包分发，首次运行时生成到用户缓存目录，`REDACT_AUDIT_VECTORS` 可覆盖位置。仓库里提交的 `redact_audit/data/vectors.lock.json` 钉住了生成集合的**规范哈希**（与换行风格无关）；生成后会校验这个锁，于是"向量被悄悄重新生成或手改"会被报告出来，而不是拿着旧基线继续打分。CI 里可以只校验不生成：`python scripts/gen_lock.py --check`。
+
+这种"生成产物"模型有个后果要讲清：锁保证的是**同一台机器、同一批字节**，不是**不同机器、同一批向量**——跨机器可比需要把向量随包分发，这超出了本次范围。
 
 ---
 
@@ -247,16 +261,20 @@ redact_audit/
 │   └── cosy_bridge.mjs
 ├── runners/           六类测试的执行器
 │   ├── audit.py       总调度，产出 AuditResult（skipped 与 errors 在这里分开）
+│   ├── vectors.py     生成向量集 + 规范哈希锁校验
 │   ├── roundtrip.py   + roundtrip_cases.py
 │   ├── frag.py        SPG-FRAG-1（三态 ok + skip 字段）
 │   ├── egress.py      EGRESS-1（上游实际收到的字节）
 │   └── rehydrate.py   SPG-REHYDRATE-1
 ├── scorers/           评分逻辑
-│   ├── detect.py      P/R/F1 + 误报归因
+│   ├── detect.py      P/R/F1（报错向量剔除在外；覆盖率门槛 0.95）
 │   └── integrity.py   + integrity_cases.py  逐字符覆盖
 └── report/            Markdown + JSON 渲染
     ├── __init__.py    单引擎报告（_frag_cell / _frag_detail 处理三态）
-    └── compare.py     横向对比（_fmt 区分 tristate 与数值型 None）
+    ├── compare.py     横向对比（_fmt 区分 tristate 与数值型 None）
+    ├── diff.py        逐向量比对（四态，回归按绝对值计）
+    ├── known_secrets.py  已知字面量兜底擦除，报告正文绝不携带真凭据
+    └── sanitize.py    任何内容落盘前遮掉可疑凭据形状的子串
 ```
 
 ### 三种适配器模式

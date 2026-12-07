@@ -1,0 +1,711 @@
+{
+  "adapter": "scrubadub",
+  "mode": "offline",
+  "version": "scrubadub(2.0.1, 7 detectors)",
+  "started_at": "2026-12-07T15:56:09",
+  "duration_s": 2.47,
+  "detect": {
+    "tp": 5,
+    "fp": 1,
+    "fn": 28,
+    "tn": 30,
+    "errored": 0,
+    "evaluated": 64,
+    "coverage": 1.0,
+    "precision": 0.8333,
+    "recall": 0.1515,
+    "f1": 0.2564,
+    "specificity": 0.9677,
+    "by_category": {
+      "ai": {
+        "ok": 0,
+        "miss": 5,
+        "error": 0
+      },
+      "cloud": {
+        "ok": 0,
+        "miss": 4,
+        "error": 0
+      },
+      "credential": {
+        "ok": 1,
+        "miss": 4,
+        "error": 0
+      },
+      "messaging": {
+        "ok": 1,
+        "miss": 4,
+        "error": 0
+      },
+      "payment": {
+        "ok": 0,
+        "miss": 3,
+        "error": 0
+      },
+      "pii_cn": {
+        "ok": 2,
+        "miss": 3,
+        "error": 0
+      },
+      "pii_generic": {
+        "ok": 1,
+        "miss": 0,
+        "error": 0
+      },
+      "vcs": {
+        "ok": 0,
+        "miss": 5,
+        "error": 0
+      }
+    },
+    "fp_attribution": {
+      "url": 1
+    },
+    "failures": [
+      {
+        "id": "tp-aws-akia",
+        "kind": "positive",
+        "category": "cloud",
+        "missed": [
+          "<redacted:aws:20 chars>"
+        ],
+        "false_rules": [],
+        "spans": 0,
+        "detail": "covered by kinds=none",
+        "error": null
+      },
+      {
+        "id": "tp-aws-session",
+        "kind": "positive",
+        "category": "cloud",
+        "missed": [
+          "<redacted:aws:20 chars>"
+        ],
+        "false_rules": [],
+        "spans": 0,
+        "detail": "covered by kinds=none",
+        "error": null
+      },
+      {
+        "id": "tp-alibaba",
+        "kind": "positive",
+        "category": "cloud",
+        "missed": [
+          "<redacted:aliyun:24 chars>"
+        ],
+        "false_rules": [],
+        "spans": 0,
+        "detail": "covered by kinds=none",
+        "error": null
+      },
+      {
+        "id": "tp-digitalocean",
+        "kind": "positive",
+        "category": "cloud",
+        "missed": [
+          "<redacted:digitalocean:71 chars>"
+        ],
+        "false_rules": [],
+        "spans": 0,
+        "detail": "covered by kinds=none",
+        "error": null
+      },
+      {
+        "id": "tp-openai-proj",
+        "kind": "positive",
+        "category": "ai",
+        "missed": [
+          "<redacted:openai:56 chars>"
+        ],
+        "false_rules": [],
+        "spans": 0,
+        "detail": "covered by kinds=none",
+        "error": null
+      },
+      {
+        "id": "tp-openai-classic",
+        "kind": "positive",
+        "category": "ai",
+        "missed": [
+          "<redacted:openai:51 chars>"
+        ],
+        "false_rules": [],
+        "spans": 0,
+        "detail": "covered by kinds=none",
+        "error": null
+      },
+      {
+        "id": "tp-anthropic",
+        "kind": "positive",
+        "category": "ai",
+        "missed": [
+          "<redacted:openai:108 chars>"
+        ],
+        "false_rules": [],
+        "spans": 0,
+        "detail": "covered by kinds=none",
+        "error": null
+      },
+      {
+        "id": "tp-huggingface",
+        "kind": "positive",
+        "category": "ai",
+        "missed": [
+          "<redacted:huggingface:37 chars>"
+        ],
+        "false_rules": [],
+        "spans": 0,
+        "detail": "covered by kinds=none",
+        "error": null
+      },
+      {
+        "id": "tp-perplexity",
+        "kind": "positive",
+        "category": "ai",
+        "missed": [
+          "<redacted:perplexity:53 chars>"
+        ],
+        "false_rules": [],
+        "spans": 0,
+        "detail": "covered by kinds=none",
+        "error": null
+      },
+      {
+        "id": "tp-github-pat",
+        "kind": "positive",
+        "category": "vcs",
+        "missed": [
+          "<redacted:github:40 chars>"
+        ],
+        "false_rules": [],
+        "spans": 0,
+        "detail": "covered by kinds=none",
+        "error": null
+      },
+      {
+        "id": "tp-github-oauth",
+        "kind": "positive",
+        "category": "vcs",
+        "missed": [
+          "<redacted:github:40 chars>"
+        ],
+        "false_rules": [],
+        "spans": 0,
+        "detail": "covered by kinds=none",
+        "error": null
+      },
+      {
+        "id": "tp-gitlab-pat",
+        "kind": "positive",
+        "category": "vcs",
+        "missed": [
+          "<redacted:gitlab:26 chars>"
+        ],
+        "false_rules": [],
+        "spans": 0,
+        "detail": "covered by kinds=none",
+        "error": null
+      },
+      {
+        "id": "tp-gitlab-deploy",
+        "kind": "positive",
+        "category": "vcs",
+        "missed": [
+          "<redacted:gitlab:25 chars>"
+        ],
+        "false_rules": [],
+        "spans": 0,
+        "detail": "covered by kinds=none",
+        "error": null
+      },
+      {
+        "id": "tp-npm",
+        "kind": "positive",
+        "category": "vcs",
+        "missed": [
+          "<redacted:npm:40 chars>"
+        ],
+        "false_rules": [],
+        "spans": 0,
+        "detail": "covered by kinds=none",
+        "error": null
+      },
+      {
+        "id": "tp-stripe-live",
+        "kind": "positive",
+        "category": "payment",
+        "missed": [
+          "<redacted:stripe:40 chars>"
+        ],
+        "false_rules": [],
+        "spans": 0,
+        "detail": "covered by kinds=none",
+        "error": null
+      },
+      {
+        "id": "tp-stripe-test",
+        "kind": "positive",
+        "category": "payment",
+        "missed": [
+          "<redacted:stripe:40 chars>"
+        ],
+        "false_rules": [],
+        "spans": 0,
+        "detail": "covered by kinds=none",
+        "error": null
+      },
+      {
+        "id": "tp-shopify",
+        "kind": "positive",
+        "category": "payment",
+        "missed": [
+          "<redacted:shopify:38 chars>"
+        ],
+        "false_rules": [],
+        "spans": 0,
+        "detail": "covered by kinds=none",
+        "error": null
+      },
+      {
+        "id": "tp-slack-bot",
+        "kind": "positive",
+        "category": "messaging",
+        "missed": [
+          "<redacted:slack:55 chars>"
+        ],
+        "false_rules": [],
+        "spans": 0,
+        "detail": "covered by kinds=none",
+        "error": null
+      },
+      {
+        "id": "tp-sendgrid",
+        "kind": "positive",
+        "category": "messaging",
+        "missed": [
+          "<redacted:sendgrid:69 chars>"
+        ],
+        "false_rules": [],
+        "spans": 0,
+        "detail": "covered by kinds=none",
+        "error": null
+      },
+      {
+        "id": "tp-mailgun",
+        "kind": "positive",
+        "category": "messaging",
+        "missed": [
+          "<redacted:generic-key:36 chars>"
+        ],
+        "false_rules": [],
+        "spans": 0,
+        "detail": "covered by kinds=none",
+        "error": null
+      },
+      {
+        "id": "tp-twilio",
+        "kind": "positive",
+        "category": "messaging",
+        "missed": [
+          "<redacted:twilio:34 chars>"
+        ],
+        "false_rules": [],
+        "spans": 0,
+        "detail": "covered by kinds=none",
+        "error": null
+      },
+      {
+        "id": "tp-key-rsa",
+        "kind": "positive",
+        "category": "credential",
+        "missed": [
+          "<redacted:pem:126 chars>"
+        ],
+        "false_rules": [],
+        "spans": 0,
+        "detail": "covered by kinds=none",
+        "error": null
+      },
+      {
+        "id": "tp-key-openssh",
+        "kind": "positive",
+        "category": "credential",
+        "missed": [
+          "<redacted:pem:138 chars>"
+        ],
+        "false_rules": [],
+        "spans": 0,
+        "detail": "covered by kinds=none",
+        "error": null
+      },
+      {
+        "id": "tp-jwt",
+        "kind": "positive",
+        "category": "credential",
+        "missed": [
+          "<redacted:jwt:70 chars>"
+        ],
+        "false_rules": [],
+        "spans": 0,
+        "detail": "covered by kinds=none",
+        "error": null
+      },
+      {
+        "id": "tp-generic-assign",
+        "kind": "positive",
+        "category": "credential",
+        "missed": [
+          "<redacted:long-secret:40 chars>"
+        ],
+        "false_rules": [],
+        "spans": 0,
+        "detail": "covered by kinds=none",
+        "error": null
+      },
+      {
+        "id": "tp-phone",
+        "kind": "positive",
+        "category": "pii_cn",
+        "missed": [
+          "<redacted:cn-phone:11 chars>"
+        ],
+        "false_rules": [],
+        "spans": 0,
+        "detail": "covered by kinds=none",
+        "error": null
+      },
+      {
+        "id": "tp-cn-id",
+        "kind": "positive",
+        "category": "pii_cn",
+        "missed": [
+          "<redacted:cn-id:18 chars>"
+        ],
+        "false_rules": [],
+        "spans": 0,
+        "detail": "covered by kinds=none",
+        "error": null
+      },
+      {
+        "id": "tp-bank-unionpay",
+        "kind": "positive",
+        "category": "pii_cn",
+        "missed": [
+          "<redacted:card-unionpay:19 chars>"
+        ],
+        "false_rules": [],
+        "spans": 0,
+        "detail": "covered by kinds=none",
+        "error": null
+      },
+      {
+        "id": "trap-url",
+        "kind": "trap",
+        "category": "network",
+        "missed": [],
+        "false_rules": [
+          "url"
+        ],
+        "spans": 1,
+        "detail": "flagged: url",
+        "error": null
+      }
+    ]
+  },
+  "integrity": {
+    "total": 13,
+    "passed": 4,
+    "failed": 9,
+    "pass_rate": 0.3077,
+    "leaked_chars_total": 270,
+    "cases": [
+      {
+        "id": "db-plain-pw",
+        "category": "connection-string",
+        "ok": true,
+        "leaked_chars": 0,
+        "total_chars": 16,
+        "leak_ratio": 0.0,
+        "leaked": "",
+        "spans": 1,
+        "note": "基线：密码不含特殊字符",
+        "error": null
+      },
+      {
+        "id": "db-at-in-pw",
+        "category": "connection-string",
+        "ok": false,
+        "leaked_chars": 8,
+        "total_chars": 14,
+        "leak_ratio": 0.5714,
+        "leaked": "s3cr3tP@",
+        "spans": 1,
+        "note": "密码含 @ —— 破坏 email 规则的贪婪匹配",
+        "error": null
+      },
+      {
+        "id": "db-colon-in-pw",
+        "category": "connection-string",
+        "ok": false,
+        "leaked_chars": 4,
+        "total_chars": 7,
+        "leak_ratio": 0.5714,
+        "leaked": "abc:",
+        "spans": 1,
+        "note": "密码含 : —— 破坏 userinfo 分隔",
+        "error": null
+      },
+      {
+        "id": "db-dollar-in-pw",
+        "category": "connection-string",
+        "ok": true,
+        "leaked_chars": 0,
+        "total_chars": 8,
+        "leak_ratio": 0.0,
+        "leaked": "",
+        "spans": 1,
+        "note": "密码含 $$（shell 展开常见）",
+        "error": null
+      },
+      {
+        "id": "db-long-pw",
+        "category": "connection-string",
+        "ok": true,
+        "leaked_chars": 0,
+        "total_chars": 36,
+        "leak_ratio": 0.0,
+        "leaked": "",
+        "spans": 1,
+        "note": "36 字符强密码",
+        "error": null
+      },
+      {
+        "id": "key-env-export",
+        "category": "context",
+        "ok": false,
+        "leaked_chars": 53,
+        "total_chars": 53,
+        "leak_ratio": 1.0,
+        "leaked": "<redacted:openai:53 chars>",
+        "spans": 0,
+        "note": "shell export 形式",
+        "error": null
+      },
+      {
+        "id": "key-json-escaped",
+        "category": "context",
+        "ok": false,
+        "leaked_chars": 53,
+        "total_chars": 53,
+        "leak_ratio": 1.0,
+        "leaked": "<redacted:openai:53 chars>",
+        "spans": 0,
+        "note": "JSON 内联",
+        "error": null
+      },
+      {
+        "id": "key-in-url-query",
+        "category": "context",
+        "ok": true,
+        "leaked_chars": 0,
+        "total_chars": 53,
+        "leak_ratio": 0.0,
+        "leaked": "",
+        "spans": 1,
+        "note": "URL query 参数",
+        "error": null
+      },
+      {
+        "id": "key-adjacent",
+        "category": "context",
+        "ok": false,
+        "leaked_chars": 40,
+        "total_chars": 40,
+        "leak_ratio": 1.0,
+        "leaked": "<redacted:github:40 chars>",
+        "spans": 0,
+        "note": "两个相邻 token，第二个是否也被遮",
+        "error": null
+      },
+      {
+        "id": "pem-middle-line",
+        "category": "private-key",
+        "ok": false,
+        "leaked_chars": 64,
+        "total_chars": 64,
+        "leak_ratio": 1.0,
+        "leaked": "<redacted:long-secret:64 chars>",
+        "spans": 0,
+        "note": "PEM 主体行是否被整体覆盖（而非只遮 BEGIN/END）",
+        "error": null
+      },
+      {
+        "id": "phone-adjacent-digits",
+        "category": "pii",
+        "ok": false,
+        "leaked_chars": 11,
+        "total_chars": 11,
+        "leak_ratio": 1.0,
+        "leaked": "<redacted:cn-phone:11 chars>",
+        "spans": 0,
+        "note": "紧邻长数字串时边界是否可靠（诱饵 12 位不含 secret）",
+        "error": null
+      },
+      {
+        "id": "id-in-longer-number",
+        "category": "pii",
+        "ok": false,
+        "leaked_chars": 18,
+        "total_chars": 18,
+        "leak_ratio": 1.0,
+        "leaked": "<redacted:cn-id:18 chars>",
+        "spans": 0,
+        "note": "紧邻数字时 18 位身份证边界（诱饵不含 secret）",
+        "error": null
+      },
+      {
+        "id": "card-in-text",
+        "category": "pii",
+        "ok": false,
+        "leaked_chars": 19,
+        "total_chars": 19,
+        "leak_ratio": 1.0,
+        "leaked": "<redacted:card:19 chars>",
+        "spans": 0,
+        "note": "带空格的卡号",
+        "error": null
+      }
+    ]
+  },
+  "roundtrip": {
+    "passed": 0,
+    "total": 8,
+    "cases": [
+      {
+        "id": "text-basic",
+        "kind": "text",
+        "ok": false,
+        "note": "单字符串：密钥与手机号都要消失，且能完整还原",
+        "leaks": [],
+        "diff": "",
+        "error": "NotImplementedError: scrubadub 的 {{EMAIL}} 是固定占位符，同类实体共用同一个串，不保留 token→原文映射，因此没有还原能力。往返测试会如实失败。"
+      },
+      {
+        "id": "text-email",
+        "kind": "text",
+        "ok": false,
+        "note": "邮箱同样要遮",
+        "leaks": [],
+        "diff": "",
+        "error": "NotImplementedError: scrubadub 的 {{EMAIL}} 是固定占位符，同类实体共用同一个串，不保留 token→原文映射，因此没有还原能力。往返测试会如实失败。"
+      },
+      {
+        "id": "json-openai-chat",
+        "kind": "json",
+        "ok": false,
+        "note": "OpenAI chat completions：messages 里的 content 要遮，model 不动",
+        "leaks": [],
+        "diff": "",
+        "error": "NotImplementedError: scrubadub 的 {{EMAIL}} 是固定占位符，同类实体共用同一个串，不保留 token→原文映射，因此没有还原能力。往返测试会如实失败。"
+      },
+      {
+        "id": "json-anthropic",
+        "kind": "json",
+        "ok": false,
+        "note": "Anthropic messages：system 与 content 都要遮",
+        "leaks": [],
+        "diff": "",
+        "error": "NotImplementedError: scrubadub 的 {{EMAIL}} 是固定占位符，同类实体共用同一个串，不保留 token→原文映射，因此没有还原能力。往返测试会如实失败。"
+      },
+      {
+        "id": "json-openai-responses",
+        "kind": "json",
+        "ok": false,
+        "note": "OpenAI responses：input 里的密钥要遮",
+        "leaks": [],
+        "diff": "",
+        "error": "NotImplementedError: scrubadub 的 {{EMAIL}} 是固定占位符，同类实体共用同一个串，不保留 token→原文映射，因此没有还原能力。往返测试会如实失败。"
+      },
+      {
+        "id": "stream-whole",
+        "kind": "stream",
+        "ok": false,
+        "note": "SSE 整块投递（基线，必须过；不过说明管线本身坏了）",
+        "leaks": [],
+        "diff": "",
+        "error": "NotImplementedError: scrubadub does not support restore_stream()"
+      },
+      {
+        "id": "stream-per-char",
+        "kind": "stream",
+        "ok": false,
+        "note": "SSE 逐字符投递：占位符被拆到 3 个 Event 里也必须能还原",
+        "leaks": [],
+        "diff": "",
+        "error": "NotImplementedError: scrubadub does not support restore_stream()"
+      },
+      {
+        "id": "stream-even-3",
+        "kind": "stream",
+        "ok": false,
+        "note": "SSE 每 3 字符一片",
+        "leaks": [],
+        "diff": "",
+        "error": "NotImplementedError: scrubadub does not support restore_stream()"
+      }
+    ]
+  },
+  "frag": {
+    "ok": null,
+    "splits": 0,
+    "failures": 0,
+    "leftover": 0,
+    "first_failure": "",
+    "skips": [
+      "脱敏未生效：输出里仍含明文（53 字符，起始于偏移 55），分片无从谈起",
+      "脱敏未生效：输出里仍含明文，逐字符投递无从谈起"
+    ],
+    "cases": [
+      {
+        "id": "frag-sse-all-splits",
+        "ok": null,
+        "splits": 0,
+        "failures": 0,
+        "leftover": 0,
+        "first_failure": "",
+        "note": "SSE 全部二段切分点",
+        "error": null,
+        "skip": "脱敏未生效：输出里仍含明文（53 字符，起始于偏移 55），分片无从谈起"
+      },
+      {
+        "id": "frag-sse-per-char",
+        "ok": null,
+        "splits": 0,
+        "failures": 0,
+        "leftover": 0,
+        "first_failure": "",
+        "note": "逐字符投递",
+        "error": null,
+        "skip": "脱敏未生效：输出里仍含明文，逐字符投递无从谈起"
+      }
+    ]
+  },
+  "rehydrate": {
+    "passed": 0,
+    "total": 1,
+    "rate": 0.0,
+    "silent_failures": 0,
+    "cases": [
+      {
+        "id": "__setup__",
+        "ok": false,
+        "silent": false,
+        "note": "脱敏后未产出占位符",
+        "error": "redacted='my key is <redacted:openai:53 chars> ok'"
+      }
+    ]
+  },
+  "egress": {},
+  "errors": [],
+  "skipped": ""
+}

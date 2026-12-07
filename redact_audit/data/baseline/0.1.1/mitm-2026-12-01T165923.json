@@ -1,9 +1,9 @@
 {
-  "adapter": "mitmproxy",
+  "adapter": "mitm",
   "mode": "mitm",
   "version": "unknown",
-  "started_at": "2026-12-01T16:59:51",
-  "duration_s": 9.77,
+  "started_at": "2026-12-01T16:59:23",
+  "duration_s": 26.82,
   "detect": {
     "tp": 33,
     "fp": 13,
@@ -633,7 +633,7 @@
     ]
   },
   "egress": {
-    "label": "EGRESS-1（mitmproxy）",
+    "label": "EGRESS-1（mitm）",
     "passed": 6,
     "total": 6,
     "control_ok": true,

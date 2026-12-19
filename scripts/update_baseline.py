@@ -20,11 +20,12 @@ r"""把 `out/` 里的最新结果刷进 `redact_audit/data/baseline/`。
 from __future__ import annotations
 
 import json
-import shutil
 import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO))
+from redact_audit.report.sanitize import scrub_text  # noqa: E402
 OUT = REPO / "out"
 BASE = REPO / "redact_audit" / "data" / "baseline"
 
@@ -108,12 +109,22 @@ def main(argv: list[str]) -> int:
     for name, action, path in plan:
         if action == "keep" or path is None:
             continue
+        # 基线随包分发、进版本库：复制前必须脱敏并校验仍是合法 JSON，
+        # 旧版未脱敏产物或被污染的 out/ 文件不能原样进仓库。
+        # scrub_text 已包含形状规则与已知样本反查，不再外包一层 scrub_known。
+        text = scrub_text(path.read_text(encoding="utf-8"))
+        try:
+            json.loads(text)
+        except json.JSONDecodeError as e:
+            print(f"error: {path.name} 脱敏后不是合法 JSON，拒绝写入基线：{e}",
+                  file=sys.stderr)
+            return 2
         # 先删同引擎的旧文件，避免 baseline 里堆同名不同期的多份
         for stale in BASE.glob(f"{name}-*.json"):
             stale.unlink()
         dest = BASE / path.name
-        shutil.copyfile(path, dest)
-        print(f"[written] {dest.relative_to(REPO)}")
+        dest.write_text(text, encoding="utf-8")
+        print(f"[written] {dest.relative_to(REPO) if dest.is_relative_to(REPO) else dest}")
     return 0
 
 

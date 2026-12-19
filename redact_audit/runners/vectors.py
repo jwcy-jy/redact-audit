@@ -190,11 +190,13 @@ def _verify_after_generate(dest: Path) -> None:
     if os.environ.get("REDACT_AUDIT_VECTORS"):
         return
     if not _LOCK.is_file():
-        return  # 老版本仓库没 lock，不因此罢工
+        raise VectorsTampered(f"vectors.lock.json 缺失（{_LOCK}），无法证明向量集未被篡改")
     try:
         diffs = verify_lock(dest)
-    except (OSError, json.JSONDecodeError, ValueError):
-        return  # lock 坏了不该让审计跑不起来
+    except VectorsTampered:
+        raise
+    except (OSError, json.JSONDecodeError, ValueError) as e:
+        raise VectorsTampered(f"vectors.lock.json 无法校验（{type(e).__name__}: {e}）") from e
     if diffs:
         raise VectorsTampered(
             _TAMPERED_HINT.format(path=dest, diffs="\n".join(f"  - {d}" for d in diffs))
@@ -225,11 +227,31 @@ def load_jsonl(path: Path | str) -> list[dict]:
     return out
 
 
+_VERIFIED: set[str] = set()
+
+
+def _verify_default_once() -> None:
+    """默认向量集每次进程校验一次：已存在的文件同样要过 lock，不能只验刚生成的。"""
+    if os.environ.get("REDACT_AUDIT_VECTORS"):
+        return
+    key = str(DEFAULT_VECTORS)
+    if key in _VERIFIED:
+        return
+    # 文件缺失时 load_jsonl 会生成并校验；这里只验已存在的，避免重复生成
+    if (DEFAULT_VECTORS / "positives.jsonl").exists() or (DEFAULT_VECTORS / "traps.jsonl").exists():
+        _verify_after_generate(DEFAULT_VECTORS)
+    _VERIFIED.add(key)
+
+
 def load_positives(root: Path | str | None = None) -> list[dict]:
+    if root is None:
+        _verify_default_once()
     return load_jsonl(Path(root or DEFAULT_VECTORS) / "positives.jsonl")
 
 
 def load_traps(root: Path | str | None = None) -> list[dict]:
+    if root is None:
+        _verify_default_once()
     return load_jsonl(Path(root or DEFAULT_VECTORS) / "traps.jsonl")
 
 

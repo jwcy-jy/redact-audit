@@ -16,6 +16,7 @@ from pathlib import Path
 from . import __version__
 from .adapters import available_adapters, make_adapter
 from .report import render_markdown, write_reports
+from .report.sanitize import scrub_text
 from .runners.audit import run_audit
 from .scorers.detect import COVERAGE_MIN
 
@@ -232,12 +233,17 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"  - {w}", file=sys.stderr)
             return 2
         out = write_diff(d, args.out)
-        print(render_diff(d))
+        # stdout 与落盘同口径脱敏：detail 里可能带样本原文片段，不能只 scrub 文件
+        print(scrub_text(render_diff(d)))
         print()
         print(f"[written] {out['markdown']}")
         print(f"[written] {out['json']}")
-        # 有回归 → 1，便于 CI 卡"这次改动弄坏了别的引擎"
-        return 1 if d.has_regressions else 0
+        # 有回归/新增崩溃/向量消失/无法判定 → 1：CI 只看退出码时，
+        # 「没测成」绝不能读成通过
+        totals = d.as_dict()["totals"]
+        blocking = (totals["regressions"] + totals["new_errors"]
+                    + totals["vanished"] + totals["unresolved"])
+        return 1 if blocking else 0
 
     try:
         adapter = make_adapter(args.adapter)

@@ -230,23 +230,39 @@ def _vector_ids(data: dict) -> set[str]:
     return set(_index_failures(data))
 
 
-def _load_dir(d: Path) -> dict[str, dict]:
-    """读一个目录下的全部结果 JSON，按 adapter 取最新一份（同 --compare 口径）。"""
+def _load_dir(d: Path) -> tuple[dict[str, dict], list[str]]:
+    """读一个目录下的全部结果 JSON，按 adapter 取最新一份（同 --compare 口径）。
+
+    坏 JSON、顶层非 dict、adapter 非字符串都跳过并挂 warning：输入数据坏了
+    应归到「无可用结果 / 用法错误」，不能以 AttributeError 崩成退出码 1，
+    与真实回归混淆。
+    """
     out: dict[str, dict] = {}
+    warnings: list[str] = []
     for p in sorted(d.glob("*.json")):
         if p.name in ("compare.json", "vectors.lock.json"):
             continue
         try:
             data = json.loads(p.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
+        except (OSError, json.JSONDecodeError) as e:
+            warnings.append(f"{p}: 结果 JSON 无法读取（{type(e).__name__}），已跳过")
+            continue
+        if not isinstance(data, dict):
+            warnings.append(
+                f"{p}: 结果 JSON 顶层不是对象（{type(data).__name__}），已跳过")
             continue
         name = data.get("adapter")
-        if not name:
+        if not isinstance(name, str) or not name:
+            warnings.append(f"{p}: adapter 不是非空字符串，已跳过")
             continue
+        stamp = data.get("started_at")
+        stamp = stamp if isinstance(stamp, str) else ""
         prev = out.get(name)
-        if prev is None or (data.get("started_at") or "") >= (prev.get("started_at") or ""):
+        prev_stamp = prev.get("started_at") if prev else ""
+        prev_stamp = prev_stamp if isinstance(prev_stamp, str) else ""
+        if prev is None or stamp >= prev_stamp:
             out[name] = data
-    return out
+    return out, warnings
 
 
 def diff_dirs(before: str | Path, after: str | Path,
@@ -260,7 +276,10 @@ def diff_dirs(before: str | Path, after: str | Path,
     bdir, adir = Path(before), Path(after)
     res = DiffResult(before_dir=str(bdir), after_dir=str(adir))
 
-    b_all, a_all = _load_dir(bdir), _load_dir(adir)
+    b_all, b_warnings = _load_dir(bdir)
+    a_all, a_warnings = _load_dir(adir)
+    res.warnings.extend(b_warnings)
+    res.warnings.extend(a_warnings)
     if not b_all:
         res.warnings.append(f"{bdir} 下没有可用的结果 JSON")
     if not a_all:

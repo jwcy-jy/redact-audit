@@ -25,7 +25,8 @@
 ## 边界
 
 - 向量集读不到（没生成且生成失败、用户 ``REDACT_AUDIT_VECTORS`` 指向空目录）时
-  **静默降级为纯形状规则**。报告不能因为向量缺失就写不出来。
+  **降级为纯形状规则并发出 RuntimeWarning**。报告不能因为向量缺失就写不出来，
+  但降级不能静默：已知样本反查失效时，读者必须知道脱敏覆盖变窄了。
 - 只收长度 ≥ ``_MIN_LEN`` 的 secret：太短的串（例如 4 字符）在报告正文里可能作为
   普通单词出现，字面量替换会误伤一大片。
 - 这是"已知样本"的兜底，不替代形状规则 —— 用户拿自己的向量集跑审计时，这里一条
@@ -34,23 +35,41 @@
 from __future__ import annotations
 
 import functools
+import warnings
 
 # 短于这个长度的 secret 不做字面量替换：报告里可能作为普通词出现，误伤面太大。
 _MIN_LEN = 12
+_WARNED = False
+
+
+def _warn_degraded(exc: Exception) -> None:
+    """已知样本反查失效时只警告一次，避免逐份报告刷屏。"""
+    global _WARNED
+    if _WARNED:
+        return
+    _WARNED = True
+    warnings.warn(
+        "known-secrets scrub degraded to shape rules only: "
+        f"{type(exc).__name__}: {exc}",
+        RuntimeWarning,
+        stacklevel=3,
+    )
 
 
 @functools.lru_cache(maxsize=1)
 def known_secrets() -> tuple[str, ...]:
     """已知真阳性的 ``secret`` 字面量，按长度降序（长串优先替换）。
 
-    读不到向量集时返回空元组，绝不抛异常 —— 调用方是报告落盘路径。
+    读不到向量集时返回空元组并警告，绝不抛异常 —— 调用方是报告落盘路径。
     """
     try:
         from ..runners.vectors import load_positives
 
         items = load_positives()
-    except Exception:
-        # VectorsMissing / JSON 坏了 / 权限不足 —— 全部降级，不让报告写不出来。
+    except Exception as e:
+        # VectorsMissing / JSON 坏了 / 权限不足 —— 全部降级，不让报告写不出来；
+        # 但必须留痕，否则报告看起来像经过完整脱敏。
+        _warn_degraded(e)
         return ()
     found = set()
     for v in items:
@@ -62,6 +81,8 @@ def known_secrets() -> tuple[str, ...]:
 
 def reset_cache() -> None:
     """清掉缓存。向量集被重新生成后，同进程内需要重新读一次。"""
+    global _WARNED
+    _WARNED = False
     known_secrets.cache_clear()
 
 
@@ -71,9 +92,10 @@ def scrub_known(text: str) -> str:
         return text
     try:
         secrets = known_secrets()
-    except Exception:
+    except Exception as e:
         # 双保险：known_secrets() 内部已经吞了 load_positives 的异常，但调用方是
         # 报告落盘路径 —— 这里再兜一次，任何意外都不该让报告写不出来。
+        _warn_degraded(e)
         return text
     if not secrets:
         return text

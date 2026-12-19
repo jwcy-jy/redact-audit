@@ -19,7 +19,9 @@ r"""把 `out/` 里的最新结果刷进 `redact_audit/data/baseline/`。
 """
 from __future__ import annotations
 
+import glob
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -28,6 +30,25 @@ sys.path.insert(0, str(REPO))
 from redact_audit.report.sanitize import scrub_text  # noqa: E402
 OUT = REPO / "out"
 BASE = REPO / "redact_audit" / "data" / "baseline"
+
+# adapter 名会拼进删除旧基线的 glob。只允许普通标识符字符，拒绝
+# `*` / `?` / `[...]` 元字符、路径分隔符与 `..`，避免扩大删除范围。
+_ADAPTER_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
+
+
+def _adapter_name(data: object, path: Path) -> str:
+    if not isinstance(data, dict):
+        raise ValueError(f"{path.name}: 结果 JSON 顶层不是对象")
+    name = data.get("adapter")
+    if (not isinstance(name, str) or ".." in name
+            or not _ADAPTER_NAME_RE.fullmatch(name)):
+        raise ValueError(f"{path.name}: adapter 名不安全：{name!r}")
+    return name
+
+
+def _started_at(data: dict) -> str:
+    stamp = data.get("started_at")
+    return stamp if isinstance(stamp, str) else ""
 
 
 def _latest(out: Path) -> dict[str, Path]:
@@ -40,10 +61,8 @@ def _latest(out: Path) -> dict[str, Path]:
             data = json.loads(p.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             continue
-        name = data.get("adapter")
-        if not name:
-            continue
-        stamp = data.get("started_at") or ""
+        name = _adapter_name(data, p)
+        stamp = _started_at(data)
         if name not in seen or stamp >= seen[name][0]:
             seen[name] = (stamp, p)
     return {k: v[1] for k, v in seen.items()}
@@ -57,10 +76,8 @@ def _existing(base: Path) -> dict[str, Path]:
             data = json.loads(p.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             continue
-        name = data.get("adapter")
-        if not name:
-            continue
-        stamp = data.get("started_at") or ""
+        name = _adapter_name(data, p)
+        stamp = _started_at(data)
         if name not in seen or stamp >= seen[name][0]:
             seen[name] = (stamp, p)
     return {k: v[1] for k, v in seen.items()}
@@ -72,8 +89,12 @@ def main(argv: list[str]) -> int:
         print(f"error: {OUT} 不存在，先跑 scripts/_rerun_all.py", file=sys.stderr)
         return 2
 
-    fresh = _latest(OUT)
-    old = _existing(BASE)
+    try:
+        fresh = _latest(OUT)
+        old = _existing(BASE)
+    except ValueError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
     if not fresh:
         print(f"error: {OUT} 下没有结果 JSON", file=sys.stderr)
         return 2
@@ -82,6 +103,12 @@ def main(argv: list[str]) -> int:
     for name in sorted(fresh):
         src = fresh[name]
         data = json.loads(src.read_text(encoding="utf-8"))
+        try:
+            if _adapter_name(data, src) != name:
+                raise ValueError(f"{src.name}: adapter 名与索引不一致")
+        except ValueError as e:
+            print(f"error: {e}", file=sys.stderr)
+            return 2
         skipped = data.get("skipped")
         if skipped and name in old:
             plan.append((name, "keep", old[name]))
@@ -120,7 +147,7 @@ def main(argv: list[str]) -> int:
                   file=sys.stderr)
             return 2
         # 先删同引擎的旧文件，避免 baseline 里堆同名不同期的多份
-        for stale in BASE.glob(f"{name}-*.json"):
+        for stale in BASE.glob(f"{glob.escape(name)}-*.json"):
             stale.unlink()
         dest = BASE / path.name
         dest.write_text(text, encoding="utf-8")

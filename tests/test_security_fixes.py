@@ -170,3 +170,67 @@ def test_existing_default_vectors_are_verified(tmp_path, monkeypatch):
 
     with pytest.raises(vectors.VectorsTampered):
         vectors.load_positives()
+
+
+@pytest.mark.parametrize(
+    "adapter",
+    ["*", "?", "bad[abc]", "bad/name", "../victim", "..", 123],
+)
+def test_update_baseline_rejects_unsafe_adapter_name(
+        tmp_path, monkeypatch, capsys, adapter):
+    spec = importlib.util.spec_from_file_location(
+        "update_baseline", REPO / "scripts" / "update_baseline.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    out, base = tmp_path / "out", tmp_path / "baseline"
+    out.mkdir()
+    base.mkdir()
+    victim = base / "victim-2026-01-01T000000.json"
+    victim.write_text(json.dumps({
+        "adapter": "victim", "started_at": "2026-01-01T00:00:00",
+    }), encoding="utf-8")
+    (out / "result.json").write_text(json.dumps({
+        "adapter": adapter, "started_at": "2026-01-02T00:00:00",
+        "detect": {"failures": []},
+    }), encoding="utf-8")
+    monkeypatch.setattr(mod, "OUT", out)
+    monkeypatch.setattr(mod, "BASE", base)
+
+    assert mod.main(["--write"]) == 2
+    assert victim.exists()
+    assert "adapter 名不安全" in capsys.readouterr().err
+
+
+def test_known_secrets_degradation_warns(monkeypatch):
+    def boom():
+        raise RuntimeError("no vectors")
+
+    monkeypatch.setattr(vectors, "load_positives", boom)
+    known_secrets.reset_cache()
+    try:
+        with pytest.warns(RuntimeWarning, match="degraded to shape rules only"):
+            assert known_secrets.scrub_known("anything at all") == "anything at all"
+    finally:
+        known_secrets.reset_cache()
+
+
+def test_diff_non_dict_json_is_usage_error_not_crash(
+        tmp_path, monkeypatch, capsys):
+    before, after = tmp_path / "before", tmp_path / "after"
+    before.mkdir()
+    after.mkdir()
+    (before / "eng.json").write_text("[]", encoding="utf-8")
+    (after / "eng.json").write_text('"not a result"', encoding="utf-8")
+    monkeypatch.setattr(vectors, "load_positives", lambda: [{"id": "tp-x"}])
+    monkeypatch.setattr(vectors, "load_traps", lambda: [])
+    monkeypatch.setattr(known_secrets, "known_secrets", lambda: ())
+
+    code = cli.main([
+        "--diff", str(before), str(after),
+        "--out", str(tmp_path / "out"),
+    ])
+    captured = capsys.readouterr()
+    assert code == 2
+    assert "顶层不是对象" in captured.err
+    assert "没有可比的共同引擎" in captured.err
+    assert "Traceback" not in captured.err

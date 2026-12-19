@@ -137,13 +137,19 @@ def test_empty_and_none_are_safe():
 
 # ── 降级：向量集读不到时不能把报告写崩 ─────────────────────────────────
 
-def test_scrub_known_degrades_silently(monkeypatch):
-    """向量集缺失/损坏时，`scrub_known` 返回原文而不是抛异常。"""
+def test_scrub_known_degrades_with_warning(monkeypatch):
+    """向量集缺失/损坏时，`scrub_known` 返回原文、发警告，而不是抛异常或静默。"""
     def boom():
         raise RuntimeError("no vectors")
 
+    known_secrets.reset_cache()
     monkeypatch.setattr(known_secrets, "known_secrets", boom)
-    assert known_secrets.scrub_known("anything at all") == "anything at all"
+    try:
+        with pytest.warns(RuntimeWarning, match="degraded to shape rules only"):
+            assert known_secrets.scrub_known("anything at all") == "anything at all"
+    finally:
+        monkeypatch.undo()
+        known_secrets.reset_cache()
 
 
 # ── 已提交的基线：磁盘上的字节里必须零明文 ────────────────────────────

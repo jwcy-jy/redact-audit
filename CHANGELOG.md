@@ -12,6 +12,24 @@ reused, so every entry below corresponds to a distinct released artefact.
 
 Nothing yet.
 
+## [0.1.5] - 2026-12-20
+
+Security fixes from the 2026-12-19 diff review (7 findings, all fixed).
+No audit semantics changed; scores from earlier versions stay comparable.
+
+### Fixed
+
+- `--diff` output is scrubbed before it reaches stdout, and an inconclusive
+  diff now fails CI instead of passing silently.
+- Baseline copies are scrubbed, and the vectors lock is verified
+  fail-closed: a tampered or unverifiable lock stops the run.
+- Adapter names are validated and glob-escaped before use, so a crafted
+  name cannot reach outside the baseline directory.
+- A degraded known-secrets load now raises a visible `RuntimeWarning`
+  instead of silently weakening the scrub.
+- Non-dict JSON in a diff input is skipped with a warning instead of
+  crashing; a diff with no common engine returns exit code 2.
+
 ## [0.1.4] - 2026-12-07
 
 Documentation and release hygiene for the 0.1.2–0.1.4 changes. No audit
@@ -221,7 +239,8 @@ First public release.
 - The "not tested is not failed" rule: an engine that could not run is
   reported as untested rather than scored zero.
 
-[Unreleased]: https://github.com/jwcy-jy/redact-audit/compare/v0.1.4...HEAD
+[Unreleased]: https://github.com/jwcy-jy/redact-audit/compare/v0.1.5...HEAD
+[0.1.5]: https://github.com/jwcy-jy/redact-audit/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/jwcy-jy/redact-audit/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/jwcy-jy/redact-audit/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/jwcy-jy/redact-audit/compare/v0.1.1...v0.1.2

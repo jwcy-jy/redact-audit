@@ -8,8 +8,8 @@ a fix always ships as a new version number — there is no "patch in place".
 
 | Version | Supported |
 |---|---|
-| 0.1.4 (latest) | ✅ |
-| < 0.1.4 | ❌ — upgrade; see [CHANGELOG.md](CHANGELOG.md) for what changed |
+| 0.1.5 (latest) | ✅ |
+| < 0.1.5 | ❌ — upgrade; see [CHANGELOG.md](CHANGELOG.md) for what changed |
 
 ## Reporting a vulnerability
 
